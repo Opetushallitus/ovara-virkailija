@@ -181,7 +181,9 @@ class ExternalKKHakijatController(
       "siihen linkitetty henkilö-oid: kaikki henkilön aliakset ja niiden hakemukset palautuvat " +
       "riippumatta siitä, minkä oidin antaa. Oppijanumerohaku vaatii oikeuden kaikkiin tämän " +
       "rajapinnan tietoihin (rekisterinpitäjä tai OILI-oikeus); muuten vastaus on 403. " +
-      "Tulos rajataan lisäksi käyttäjän oikeuksiin: organisaatio-oikeus kattaa organisaation " +
+      "organisaatioOid kattaa organisaation ja kaikkien sen alaorganisaatioiden, myös passiivisten, " +
+      "järjestämät hakukohteet. " +
+      "Tulos rajataan lisäksi käyttäjän oikeuksiin: organisaatio-oikeus kattaa samoin organisaation " +
       "(ja sen alaorganisaatioiden) järjestämät hakukohteet, hakukohderyhmäoikeus ryhmään " +
       "kuuluvat hakukohteet. Jos pyynnössä annetaan organisaatioOid, se on katettava " +
       "organisaatio-oikeuksilla -- hakukohderyhmäoikeuksia ei tällöin huomioida. " +
