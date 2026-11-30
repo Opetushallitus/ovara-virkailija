@@ -93,6 +93,8 @@ class ExternalToisenAsteenHakijatController(
   @Operation(
     summary = "Palauttaa hakijoiden tiedot haun ja hakukohteen tai organisaation perusteella",
     description = "Vaatii hakuOid-parametrin sekä joko hakukohdeOid- tai organisaatioOid-parametrin. " +
+      "organisaatioOid ja käyttäjän organisaatio-oikeus kattavat organisaation ja kaikkien sen " +
+      "alaorganisaatioiden, myös passiivisten, järjestämät hakukohteet. " +
       "Palauttaa tyhjän listan, jos hakijoita ei löydy. " +
       "Vain hakemuspalvelun (Ataru) hakemukset peruskoulun jälkeisestä yhteishausta palautetaan.",
     responses = Array(

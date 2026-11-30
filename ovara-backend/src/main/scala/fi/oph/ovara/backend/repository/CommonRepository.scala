@@ -310,6 +310,15 @@ class CommonRepository extends Extractors {
             ON org.organisaatio_oid = x.child_oid""".as[OrganisaatioParentChild]
   }
 
+  // Organisaatiot ja kaikki niiden alaorganisaatiot tilasta ja tyypistä riippumatta. Rakenne on valmiiksi
+  // transitiivinen ja sisältää myös rivin jokaiselle organisaatiolle itselleen (int_organisaatio_rakenne).
+  def selectOrganisaatioidenJaJalkelaistenOidit(
+    organisaatioOids: List[String]
+  ): SqlStreamingAction[Vector[String], String, Effect] =
+    sql"""SELECT DISTINCT child_oid
+          FROM pub.pub_dim_organisaatio_rakenne
+          WHERE parent_oid IN (#${RepositoryUtils.makeListOfValuesQueryStr(organisaatioOids)})""".as[String]
+
   val selectOrganisaatioHierarkiaSql =
     """SELECT organisaatio_oid,
               organisaatio_nimi,

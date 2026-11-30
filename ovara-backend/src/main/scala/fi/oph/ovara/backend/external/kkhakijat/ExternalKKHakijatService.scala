@@ -33,7 +33,8 @@ class ExternalKKHakijatService(repository: ExternalKKHakijatRepository, commonSe
       // Sekä rajapinnan organisaatioOid (rajaava parametri) että käyttäjän organisaatio-oikeudet
       // vertaillaan hakukohteen jarjestyspaikka_oidia vasten, joka on tyypillisesti toimipiste.
       // Molemmat on siis laajennettava lapsiorganisaatioihin, jotta koulutustoimija- tai
-      // oppilaitostason valinta ja oikeus osuvat alempana oleviin järjestyspaikkoihin.
+      // oppilaitostason valinta ja oikeus osuvat alempana oleviin järjestyspaikkoihin. Suren tapaan
+      // laajennus sisältää myös passiiviset organisaatiot (ks. getOrganisaatioidenJaLastenOidit).
       // Hakukohderyhmäoikeudet eivät kulje tätä kautta, vaan ne laajennetaan hakukohde-oideiksi.
       val organisaatioOids =
         organisaatioOid.map(oid => commonService.getOrganisaatioidenJaLastenOidit(List(oid))).getOrElse(Nil)

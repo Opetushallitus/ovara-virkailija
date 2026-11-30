@@ -55,6 +55,11 @@ class CommonRepositoryTest {
               tila                text,
               jarjestyspaikka_oid text
           );
+
+          CREATE TABLE pub.pub_dim_organisaatio_rakenne (
+              parent_oid text,
+              child_oid  text
+          );
           """,
       "Create pub schema"
     )
@@ -141,4 +146,56 @@ class CommonRepositoryTest {
       Set(RYHMA_TOISESSA),
       hakukohderyhmaOids(List.empty, List.empty, isOphPaakayttaja = true, haut = List(TOINEN_HAKU))
     )
+
+  // ---- Organisaatioiden jälkeläiset (external-rajapinnat) ----
+
+  private val KOULUTUSTOIMIJA = "1.2.246.562.10.00000000000000000501"
+  private val OPPILAITOS      = "1.2.246.562.10.00000000000000000502"
+  private val TOIMIPISTE      = "1.2.246.562.10.00000000000000000503"
+
+  /**
+   * Koulutustoimija -> oppilaitos -> toimipiste kuten int_organisaatio_rakenne sen rakentaa: transitiivisesti ja
+   *  rivi myös jokaiselle organisaatiolle itselleen. Rakenteessa ei ole tilaa, joten passiiviset organisaatiot ovat
+   *  mukana kuten muutkin.
+   */
+  private def insertOrganisaatioRakenne(): Unit =
+    Seq(
+      KOULUTUSTOIMIJA -> KOULUTUSTOIMIJA,
+      KOULUTUSTOIMIJA -> OPPILAITOS,
+      KOULUTUSTOIMIJA -> TOIMIPISTE,
+      OPPILAITOS      -> OPPILAITOS,
+      OPPILAITOS      -> TOIMIPISTE,
+      TOIMIPISTE      -> TOIMIPISTE
+    ).foreach { case (parent, child) =>
+      db.run(
+        sqlu"""INSERT INTO pub.pub_dim_organisaatio_rakenne VALUES ($parent, $child)""",
+        "Insert organisaatio_rakenne"
+      )
+    }
+
+  private def jalkelaiset(oids: String*): Set[String] =
+    db.run(
+      commonRepository.selectOrganisaatioidenJaJalkelaistenOidit(oids.toList),
+      "selectOrganisaatioidenJaJalkelaistenOidit"
+    ).toSet
+
+  @Test
+  def jalkelaisetIncludeTheOrganisaatioAndEveryLevelBelowIt(): Unit = {
+    insertOrganisaatioRakenne()
+    assertEquals(Set(KOULUTUSTOIMIJA, OPPILAITOS, TOIMIPISTE), jalkelaiset(KOULUTUSTOIMIJA))
+    assertEquals(Set(OPPILAITOS, TOIMIPISTE), jalkelaiset(OPPILAITOS))
+    assertEquals(Set(TOIMIPISTE), jalkelaiset(TOIMIPISTE))
+  }
+
+  @Test
+  def jalkelaisetOfSeveralOrganisaatiotAreUnionedWithoutDuplicates(): Unit = {
+    insertOrganisaatioRakenne()
+    assertEquals(Set(OPPILAITOS, TOIMIPISTE), jalkelaiset(OPPILAITOS, TOIMIPISTE))
+  }
+
+  @Test
+  def jalkelaisetOfUnknownOrganisaatioAreEmpty(): Unit = {
+    insertOrganisaatioRakenne()
+    assertEquals(Set.empty, jalkelaiset("1.2.246.562.10.00000000000000000999"))
+  }
 }
