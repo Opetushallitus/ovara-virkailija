@@ -152,20 +152,27 @@ class CommonRepositoryTest {
   private val KOULUTUSTOIMIJA = "1.2.246.562.10.00000000000000000501"
   private val OPPILAITOS      = "1.2.246.562.10.00000000000000000502"
   private val TOIMIPISTE      = "1.2.246.562.10.00000000000000000503"
+  private val OPPILAITOS_2    = "1.2.246.562.10.00000000000000000504"
+  private val TOIMIPISTE_2    = "1.2.246.562.10.00000000000000000505"
 
   /**
-   * Koulutustoimija -> oppilaitos -> toimipiste kuten int_organisaatio_rakenne sen rakentaa: transitiivisesti ja
-   *  rivi myös jokaiselle organisaatiolle itselleen. Rakenteessa ei ole tilaa, joten passiiviset organisaatiot ovat
-   *  mukana kuten muutkin.
+   * Koulutustoimija -> oppilaitos -> toimipiste ja sen rinnalla oppilaitos 2 -> toimipiste 2 kuten
+   *  int_organisaatio_rakenne sen rakentaa: transitiivisesti ja rivi myös jokaiselle organisaatiolle itselleen.
+   *  Rakenteessa ei ole tilaa, joten passiiviset organisaatiot ovat mukana kuten muutkin.
    */
   private def insertOrganisaatioRakenne(): Unit =
     Seq(
       KOULUTUSTOIMIJA -> KOULUTUSTOIMIJA,
       KOULUTUSTOIMIJA -> OPPILAITOS,
       KOULUTUSTOIMIJA -> TOIMIPISTE,
+      KOULUTUSTOIMIJA -> OPPILAITOS_2,
+      KOULUTUSTOIMIJA -> TOIMIPISTE_2,
       OPPILAITOS      -> OPPILAITOS,
       OPPILAITOS      -> TOIMIPISTE,
-      TOIMIPISTE      -> TOIMIPISTE
+      TOIMIPISTE      -> TOIMIPISTE,
+      OPPILAITOS_2    -> OPPILAITOS_2,
+      OPPILAITOS_2    -> TOIMIPISTE_2,
+      TOIMIPISTE_2    -> TOIMIPISTE_2
     ).foreach { case (parent, child) =>
       db.run(
         sqlu"""INSERT INTO pub.pub_dim_organisaatio_rakenne VALUES ($parent, $child)""",
@@ -182,9 +189,20 @@ class CommonRepositoryTest {
   @Test
   def jalkelaisetIncludeTheOrganisaatioAndEveryLevelBelowIt(): Unit = {
     insertOrganisaatioRakenne()
-    assertEquals(Set(KOULUTUSTOIMIJA, OPPILAITOS, TOIMIPISTE), jalkelaiset(KOULUTUSTOIMIJA))
+    assertEquals(
+      Set(KOULUTUSTOIMIJA, OPPILAITOS, TOIMIPISTE, OPPILAITOS_2, TOIMIPISTE_2),
+      jalkelaiset(KOULUTUSTOIMIJA)
+    )
     assertEquals(Set(OPPILAITOS, TOIMIPISTE), jalkelaiset(OPPILAITOS))
     assertEquals(Set(TOIMIPISTE), jalkelaiset(TOIMIPISTE))
+  }
+
+  // Oppilaitoksen jälkeläisissä ei ole saman koulutustoimijan toisen oppilaitoksen toimipistettä.
+  @Test
+  def jalkelaisetDoNotIncludeASiblingBranch(): Unit = {
+    insertOrganisaatioRakenne()
+    assertEquals(Set(OPPILAITOS, TOIMIPISTE), jalkelaiset(OPPILAITOS))
+    assertEquals(Set(OPPILAITOS_2, TOIMIPISTE_2), jalkelaiset(OPPILAITOS_2))
   }
 
   @Test
