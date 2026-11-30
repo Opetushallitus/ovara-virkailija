@@ -222,6 +222,13 @@ trait ExternalKKHakijatTestUtils {
     )
   }
 
+  /** Hakukohde ilman järjestyspaikkaa, esim. julkaisematon kouta-hakukohde. */
+  def poistaJarjestyspaikka(hakukohdeOid: String): Unit =
+    db.run(
+      sqlu"""UPDATE gen.gen_hakukohde SET jarjestyspaikka_oid = NULL WHERE hakukohde_oid = $hakukohdeOid""",
+      "Remove test kk-hakukohde jarjestyspaikka"
+    )
+
   def insertValintatapajonoKoodi(koodiuri: String, nimiFi: Option[String]): Unit = {
     val koodiarvo = koodiuri.stripPrefix("valintatapajono_")
     db.run(

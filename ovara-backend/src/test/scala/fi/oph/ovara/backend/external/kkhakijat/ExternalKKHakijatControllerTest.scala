@@ -961,6 +961,22 @@ class ExternalKKHakijatControllerTest
       .andExpect(jsonPath("$.details", hasItem[Any]("hakukohdeOid.invalid.oid")))
   }
 
+  // Kaksi viimeistä ovat hakukohteen ja hakukohderyhmän oideja: muun tyypin oid ei kelpaa organisaatiorajaimena.
+  @ParameterizedTest
+  @ValueSource(
+    strings = Array(
+      "not-oid",
+      "1.2.246",
+      "1.2.246.562.20.00000000000000000112",
+      "1.2.246.562.28.00000000000000000012"
+    )
+  )
+  def returns400WhenOrganisaatioOidInvalid(bad: String): Unit = {
+    get(hakukohdeOid = None, organisaatioOid = Some(bad))
+      .andExpect(status.isBadRequest)
+      .andExpect(jsonPath("$.details", hasItem[Any]("organisaatioOid.invalid.org")))
+  }
+
   @Test
   def returns400WhenValintarajausInvalid(): Unit = {
     get(valintarajaus = Some("SOMETHING_ELSE"))
