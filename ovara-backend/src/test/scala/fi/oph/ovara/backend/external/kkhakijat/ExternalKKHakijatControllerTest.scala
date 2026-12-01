@@ -1041,6 +1041,27 @@ class ExternalKKHakijatControllerTest
       .andExpect(jsonPath("$.hakijat[0].oppijanumero").value(OPPIJANUMERO))
   }
 
+  // Suoritusrekisterin organisaatio on hakukohteen tarjoaja eli järjestyspaikka, ei hakukohteen organisaatio
+  // (kouta-omistaja).
+  @Test
+  def organisaatioIsTheJarjestyspaikka(): Unit = {
+    initSchema()
+    insertHakemus()
+    insertHakukohde(jarjestyspaikkaOid = JARJESTYSPAIKKA_OID, organisaatioOid = Some(ORGANISAATIO_OID))
+    insertHakutoive()
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].organisaatio").value(JARJESTYSPAIKKA_OID))
+
+    val bytes    = getExcel().andExpect(status.isOk).andReturn().getResponse.getContentAsByteArray
+    val workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))
+    try {
+      val cell30 = workbook.getSheetAt(0).getRow(1).getCell(30).getStringCellValue
+      assert(cell30 == JARJESTYSPAIKKA_OID, s"cell 30 expected [$JARJESTYSPAIKKA_OID] but was [$cell30]")
+    } finally workbook.close()
+  }
+
   @Test
   def deferredFieldsShipAsDefaults(): Unit = {
     seedMinimalHakija()
