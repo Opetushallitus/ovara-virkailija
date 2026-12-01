@@ -25,7 +25,8 @@ class ExternalToisenAsteenHakijatService(
       // jarjestyspaikka_oidia vasten, joka on tyypillisesti toimipiste. Molemmat on siis
       // laajennettava lapsiorganisaatioihin, jotta koulutustoimija- tai oppilaitostason
       // valinta ja oikeus osuvat alempana oleviin järjestyspaikkoihin. Myös toimipistetason
-      // valinta toimii: laajennus pitää annetun oidin mukana vaikka lapsia ei olisi.
+      // valinta toimii: laajennus pitää annetun oidin mukana vaikka lapsia ei olisi. Suren tapaan
+      // laajennus sisältää myös passiiviset organisaatiot ja peruskoulut (ks. getOrganisaatioidenJaLastenOidit).
       val organisaatioOids =
         organisaatioOid.map(oid => commonService.getOrganisaatioidenJaLastenOidit(List(oid))).getOrElse(Nil)
       val expandedScope =

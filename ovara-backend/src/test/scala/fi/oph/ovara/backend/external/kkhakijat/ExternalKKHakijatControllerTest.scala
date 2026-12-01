@@ -961,6 +961,22 @@ class ExternalKKHakijatControllerTest
       .andExpect(jsonPath("$.details", hasItem[Any]("hakukohdeOid.invalid.oid")))
   }
 
+  // Kaksi viimeistä ovat hakukohteen ja hakukohderyhmän oideja: muun tyypin oid ei kelpaa organisaatiorajaimena.
+  @ParameterizedTest
+  @ValueSource(
+    strings = Array(
+      "not-oid",
+      "1.2.246",
+      "1.2.246.562.20.00000000000000000112",
+      "1.2.246.562.28.00000000000000000012"
+    )
+  )
+  def returns400WhenOrganisaatioOidInvalid(bad: String): Unit = {
+    get(hakukohdeOid = None, organisaatioOid = Some(bad))
+      .andExpect(status.isBadRequest)
+      .andExpect(jsonPath("$.details", hasItem[Any]("organisaatioOid.invalid.org")))
+  }
+
   @Test
   def returns400WhenValintarajausInvalid(): Unit = {
     get(valintarajaus = Some("SOMETHING_ELSE"))
@@ -1023,6 +1039,27 @@ class ExternalKKHakijatControllerTest
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat", hasSize[Any](1)))
       .andExpect(jsonPath("$.hakijat[0].oppijanumero").value(OPPIJANUMERO))
+  }
+
+  // Suoritusrekisterin organisaatio on hakukohteen tarjoaja eli järjestyspaikka, ei hakukohteen organisaatio
+  // (kouta-omistaja).
+  @Test
+  def organisaatioIsTheJarjestyspaikka(): Unit = {
+    initSchema()
+    insertHakemus()
+    insertHakukohde(jarjestyspaikkaOid = JARJESTYSPAIKKA_OID, organisaatioOid = Some(ORGANISAATIO_OID))
+    insertHakutoive()
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].organisaatio").value(JARJESTYSPAIKKA_OID))
+
+    val bytes    = getExcel().andExpect(status.isOk).andReturn().getResponse.getContentAsByteArray
+    val workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))
+    try {
+      val cell30 = workbook.getSheetAt(0).getRow(1).getCell(30).getStringCellValue
+      assert(cell30 == JARJESTYSPAIKKA_OID, s"cell 30 expected [$JARJESTYSPAIKKA_OID] but was [$cell30]")
+    } finally workbook.close()
   }
 
   @Test
@@ -1809,6 +1846,17 @@ class ExternalKKHakijatControllerTest
   }
 
   @Test
+  def unpublishedRowWithoutTilaDoesNotHideOtherJonot(): Unit = {
+    seedHakijaIlmanVastaanottoa()
+    insertValintarekisteri(valintatapajonoId = "vtj-1", valinnanTila = Some("VARALLA"), julkaistavissa = Some(true))
+    insertValintarekisteri(valintatapajonoId = "vtj-2", valinnanTila = None, julkaistavissa = Some(false))
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].valinnanTila").value("VARALLA"))
+  }
+
+  @Test
   def notHyvaksyttyShownWhenAllJonotPublished(): Unit = {
     seedHakijaIlmanVastaanottoa()
     insertValintarekisteri(valintatapajonoId = "vtj-1", valinnanTila = Some("HYLATTY"), julkaistavissa = Some(true))
@@ -2089,6 +2137,28 @@ class ExternalKKHakijatControllerTest
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].valinnanTila").value("VARALLA"))
   }
 
+  @Test
+  def vastaanottoKeptBelowUnpublishedToiveWhenNoValintarekisteriRow(): Unit = {
+    initSchema()
+    insertHakemus()
+    insertHakukohde()
+    insertHakukohde(hakukohdeOid = HAKUKOHDE_OID_2)
+    insertHakutoive(hakutoivenumero = 1, vastaanottotieto = None)
+    insertHakutoive(
+      hakukohdeOid = HAKUKOHDE_OID_2,
+      hakutoivenumero = 2,
+      vastaanottotieto = Some("VASTAANOTTANUT_SITOVASTI")
+    )
+    // Ylemmän hakutoiveen tulos on julkaisematon; alemmalla ei ole valintarekisterin riviä.
+    insertValintarekisteri(valinnanTila = Some("HYVAKSYTTY"), julkaistavissa = Some(false))
+    insertSijoitteluJaPriorisointi()
+
+    get(hakukohdeOid = Some(HAKUKOHDE_OID_2))
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].valinnanTila").value("KESKEN"))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].vastaanottotieto").value("VASTAANOTTANUT_SITOVASTI"))
+  }
+
   // ---- Yhden paikan säännös ----
 
   private val MUU_HAKU_OID      = "1.2.246.562.29.00000000000000000201"
@@ -2100,7 +2170,7 @@ class ExternalKKHakijatControllerTest
 
   /**
    * Kuten seedKaksiHakutoivetta, mutta hakukohteet ovat yhden paikan säännön piirissä: tutkintoon johtava
-   *  yliopistokoulutus, joka alkaa syksyllä 2026 (insertHakukohde). Haussa ei ole sijoittelua.
+   *  yliopistokoulutus, joka alkaa syksyllä 2026 (insertYpsToteutus). Haussa ei ole sijoittelua.
    */
   private def seedKaksiYpsHakutoivetta(
     ylempiTila: String,
@@ -2108,9 +2178,16 @@ class ExternalKKHakijatControllerTest
     alempiTila: String
   ): Unit = {
     seedKaksiHakutoivetta(ylempiTila, ylempiVastaanotto, alempiTila)
-    insertToteutus()
+    insertYpsToteutus()
     insertKoulutus(johtaaTutkintoon = Some(true), koulutustyyppi = Some("yo"))
   }
+
+  // Hakemuksen hakukohteiden toteutus, joka alkaa syksyllä 2026 kuten insertVastaanottoToisessaHaussan hakukohde.
+  private def insertYpsToteutus(): Unit =
+    insertToteutus(
+      koulutuksenAlkamisvuosi = Some(KOULUTUKSEN_ALKAMISVUOSI),
+      koulutuksenAlkamiskausiuri = Some(KOULUTUKSEN_ALKAMISKAUSIURI)
+    )
 
   /**
    * Hakijan hakemus toisessa haussa ja vastaanotto sen hakukohteeseen. Hakukohteella on oletuksena sama
@@ -2221,7 +2298,7 @@ class ExternalKKHakijatControllerTest
   @Test
   def hakukohdeOutsideYhdenPaikanSaantoKeepsTilat(): Unit = {
     seedKaksiHakutoivetta(ylempiTila = "HYVAKSYTTY", ylempiVastaanotto = None, alempiTila = "VARALLA")
-    insertToteutus()
+    insertYpsToteutus()
     insertKoulutus(johtaaTutkintoon = Some(true), koulutustyyppi = Some("amm"))
     insertVastaanottoToisessaHaussa()
 
@@ -2346,13 +2423,94 @@ class ExternalKKHakijatControllerTest
     insertHakukohde()
     insertHakutoive(vastaanottotieto = None)
     insertValintarekisteri(valinnanTila = Some("HYVAKSYTTY"))
-    insertToteutus()
+    insertYpsToteutus()
     insertKoulutus(johtaaTutkintoon = Some(true), koulutustyyppi = Some("yo"))
     insertVastaanottoToisessaHaussa(henkiloOid = OPPIJANUMERO)
 
     get()
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].vastaanottotieto").value("OTTANUT_VASTAAN_TOISEN_PAIKAN"))
+  }
+
+  // ---- Valintarajaus lasketulla tilalla ----
+
+  @ParameterizedTest
+  @CsvSource(
+    Array(
+      // valintarekisterin tila, julkaistavissa, gen_hakutoiveen valintatieto ja vastaanotto, odotettu valinnanTila.
+      // Tyhjä arvo puuttuu; tyhjä odotettu tila: hakijaa ei palauteta.
+      "HYVAKSYTTY, true,  HYVAKSYTTY,                         , HYVAKSYTTY",
+      "HYVAKSYTTY, false, HYVAKSYTTY,                         ,",
+      "VARALLA,    true,  VARALLA,    VASTAANOTTANUT_SITOVASTI, HYVAKSYTTY",
+      "HYVAKSYTTY, true,            ,                         , HYVAKSYTTY",
+      "HYLATTY,    true,  HYVAKSYTTY,                         ,"
+    )
+  )
+  def hyvaksytytFiltersOnComputedValinnanTila(
+    valinnanTila: String,
+    julkaistavissa: Boolean,
+    valintatieto: String,
+    vastaanotto: String,
+    odotettu: String
+  ): Unit = {
+    db.run(sqlu"""DROP SCHEMA IF EXISTS gen, pub CASCADE""", "reset for parameterized case")
+    initSchema()
+    insertHakemus()
+    insertHakukohde()
+    insertHakutoive(valintatieto = Option(valintatieto), vastaanottotieto = Option(vastaanotto))
+    insertValintarekisteri(valinnanTila = Some(valinnanTila), julkaistavissa = Some(julkaistavissa))
+
+    val result = get(valintarajaus = Some("HYVAKSYTYT")).andExpect(status.isOk)
+    Option(odotettu) match {
+      case Some(tila) => result.andExpect(jsonPath("$.hakijat[0].hakemukset[0].valinnanTila").value(tila))
+      case None       => result.andExpect(content.json("""{"hakijat": []}"""))
+    }
+  }
+
+  @Test
+  def hyvaksytytExcludesHakutoivePeruuntunutByVastaanottoOnAnotherHakutoive(): Unit = {
+    seedKaksiHakutoivetta(
+      ylempiTila = "HYVAKSYTTY",
+      ylempiVastaanotto = Some(VASTAANOTTOTIETO),
+      alempiTila = "HYVAKSYTTY"
+    )
+    insertOhjausparametri("sijoittelu", alkuperainenArvo = Some("true"))
+    insertOhjausparametri("jarjestetytHakutoiveet", alkuperainenArvo = Some("true"))
+
+    // Molemmat hakutoiveet ovat organisaatiossa ja gen_valintarekisterissä hyväksyttyjä, mutta alempi peruuntuu.
+    get(hakukohdeOid = None, organisaatioOid = Some(ORGANISAATIO_OID), valintarajaus = Some("HYVAKSYTYT"))
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].hakemukset", hasSize[Any](1)))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohde").value(HAKUKOHDE_OID))
+    get(hakukohdeOid = Some(HAKUKOHDE_OID_2), valintarajaus = Some("HYVAKSYTYT"))
+      .andExpect(status.isOk)
+      .andExpect(content.json("""{"hakijat": []}"""))
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+    Array(
+      "VASTAANOTTANUT_SITOVASTI,    true,  true",
+      "EHDOLLISESTI_VASTAANOTTANUT, true,  true",
+      "VASTAANOTTANUT_SITOVASTI,    false, false",
+      "PERUNUT,                     true,  false"
+    )
+  )
+  def vastaanottaneetFiltersOnComputedVastaanottotila(
+    vastaanotto: String,
+    julkaistavissa: Boolean,
+    palautetaan: Boolean
+  ): Unit = {
+    db.run(sqlu"""DROP SCHEMA IF EXISTS gen, pub CASCADE""", "reset for parameterized case")
+    initSchema()
+    insertHakemus()
+    insertHakukohde()
+    insertHakutoive(vastaanottotieto = Some(vastaanotto))
+    insertValintarekisteri(valinnanTila = Some("HYVAKSYTTY"), julkaistavissa = Some(julkaistavissa))
+
+    val result = get(valintarajaus = Some("VASTAANOTTANEET")).andExpect(status.isOk)
+    if (palautetaan) result.andExpect(jsonPath("$.hakijat[0].hakemukset[0].vastaanottotieto").value(vastaanotto))
+    else result.andExpect(content.json("""{"hakijat": []}"""))
   }
 
   // ---- Valintatapajono meta ----
@@ -2707,7 +2865,7 @@ class ExternalKKHakijatControllerTest
   def hakukohteenKoulutuksetKausiParsesToUppercaseLetter(kausiUri: String, expected: String): Unit = {
     db.run(sqlu"""DROP SCHEMA IF EXISTS gen, pub CASCADE""", "reset for parameterized case")
     seedMinimalHakija()
-    insertToteutus(koulutuksenAlkamiskausiuri = Some(kausiUri))
+    insertToteutus(koulutuksenAlkamisvuosi = Some(2026), koulutuksenAlkamiskausiuri = Some(kausiUri))
     insertKoulutus(koulutuksetKoodiuri = Some("""["koulutus_331101#12"]"""))
 
     get()
@@ -2787,6 +2945,117 @@ class ExternalKKHakijatControllerTest
 
     get()
       .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].ilmoittautumiset").isEmpty)
+  }
+
+  // ---- Koulutuksen päätelty alkamiskausi ----
+
+  /** Hakija, jonka hakukohteella, haulla ja toteutuksella on annetut alkamiskaudet, ja hakukohteen koulutus. */
+  private def seedHakijaWithAlkamiskaudet(
+    hakukohdeKausi: Option[String] = None,
+    hakukohdeVuosi: Option[Int] = None,
+    hakuKausi: Option[String] = None,
+    hakuVuosi: Option[Int] = None,
+    toteutusKausi: Option[String] = None,
+    toteutusVuosi: Option[Int] = None,
+    toteutusAlkamisaika: Option[java.time.OffsetDateTime] = None
+  ): Unit = {
+    initSchema()
+    insertHakemus(insertHaku = false)
+    insertHaku(koulutuksenAlkamiskausiuri = hakuKausi, koulutuksenAlkamisvuosi = hakuVuosi)
+    insertHakukohde(koulutuksenAlkamiskausiuri = hakukohdeKausi, koulutuksenAlkamisvuosi = hakukohdeVuosi)
+    insertHakutoive()
+    insertToteutus(
+      koulutuksenAlkamiskausiuri = toteutusKausi,
+      koulutuksenAlkamisvuosi = toteutusVuosi,
+      koulutuksenTarkkaAlkamisaika = toteutusAlkamisaika
+    )
+    insertKoulutus(koulutuksetKoodiuri = Some("""["koulutus_331101#12"]"""))
+  }
+
+  /** ilmoittautumiset: välilyönnein erotetut kaudet. */
+  private def expectAlkamiskausi(kausi: String, vuosi: Int, ilmoittautumiset: String): Unit = {
+    val kaudet = ilmoittautumiset.split(" ").toSeq
+    val result = get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].koulutuksenAlkamiskausi").value(kausi))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].koulutuksenAlkamisvuosi").value(vuosi))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].ilmoittautumiset", hasSize[Any](kaudet.size)))
+    kaudet.zipWithIndex.foreach { case (k, i) =>
+      result.andExpect(jsonPath(s"$$.hakijat[0].hakemukset[0].ilmoittautumiset[$i].kausi").value(k))
+    }
+  }
+
+  /** Lähteet järjestyksessä hakukohde, haku, toteutus; tyhjä = ei arvoa. */
+  @ParameterizedTest
+  @CsvSource(
+    Array(
+      "kausi_k#1, 2027, kausi_s#1, 2028, kausi_s#1, 2029, K, 2027, 2027S 2027K",
+      "         ,     , kausi_s#1, 2028, kausi_k#1, 2029, S, 2028, 2028S 2029K",
+      "         ,     ,          ,     , kausi_k#1, 2029, K, 2029, 2029S 2029K",
+      "kausi_k#1,     , kausi_s#1, 2028,          ,     , S, 2028, 2028S 2029K",
+      "         , 2027,          ,     , kausi_k#1, 2029, K, 2029, 2029S 2029K"
+    )
+  )
+  def alkamiskausiFromHakukohdeThenHakuThenToteutus(
+    hakukohdeKausi: String,
+    hakukohdeVuosi: Integer,
+    hakuKausi: String,
+    hakuVuosi: Integer,
+    toteutusKausi: String,
+    toteutusVuosi: Integer,
+    kausi: String,
+    vuosi: Int,
+    ilmoittautumiset: String
+  ): Unit = {
+    db.run(sqlu"""DROP SCHEMA IF EXISTS gen, pub CASCADE""", "reset for parameterized case")
+    seedHakijaWithAlkamiskaudet(
+      hakukohdeKausi = Option(hakukohdeKausi),
+      hakukohdeVuosi = Option(hakukohdeVuosi).map(_.toInt),
+      hakuKausi = Option(hakuKausi),
+      hakuVuosi = Option(hakuVuosi).map(_.toInt),
+      toteutusKausi = Option(toteutusKausi),
+      toteutusVuosi = Option(toteutusVuosi).map(_.toInt)
+    )
+
+    expectAlkamiskausi(kausi, vuosi, ilmoittautumiset)
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+    Array(
+      "2026-09-01T00:00:00+03:00, S, 2026, 2026S 2027K",
+      "2027-01-15T00:00:00+02:00, K, 2027, 2027S 2027K",
+      // Suomen aikaa jo elokuu.
+      "2026-07-31T23:30:00Z,      S, 2026, 2026S 2027K"
+    )
+  )
+  def alkamiskausiFromTarkkaAlkamisaika(
+    alkamisaika: String,
+    kausi: String,
+    vuosi: Int,
+    ilmoittautumiset: String
+  ): Unit = {
+    db.run(sqlu"""DROP SCHEMA IF EXISTS gen, pub CASCADE""", "reset for parameterized case")
+    seedHakijaWithAlkamiskaudet(toteutusAlkamisaika = Some(java.time.OffsetDateTime.parse(alkamisaika)))
+
+    expectAlkamiskausi(kausi, vuosi, ilmoittautumiset)
+  }
+
+  @Test
+  def alkamiskausiOmittedWithoutKausiAndVuosiOrAlkamisaika(): Unit = {
+    // Pelkkä vuosi ei riitä, kuten Suressa (päätelty alkamiskausi).
+    seedHakijaWithAlkamiskaudet(toteutusVuosi = Some(2026))
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset", hasSize[Any](1)))
+      .andExpect(
+        jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].koulutuksenAlkamiskausi").doesNotExist()
+      )
+      .andExpect(
+        jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].koulutuksenAlkamisvuosi").doesNotExist()
+      )
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].ilmoittautumiset").isEmpty)
   }
 

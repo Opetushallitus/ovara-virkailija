@@ -201,8 +201,9 @@ trait ExternalKKHakijatTestUtils {
     toteutusOid: String = TOTEUTUS_OID,
     jarjestyspaikkaOid: String = ORGANISAATIO_OID,
     organisaatioOid: Option[String] = Some(ORGANISAATIO_OID),
-    koulutuksenAlkamisvuosi: Option[Int] = Some(KOULUTUKSEN_ALKAMISVUOSI),
-    koulutuksenAlkamiskausiuri: Option[String] = Some(KOULUTUKSEN_ALKAMISKAUSIURI),
+    // Oletuksena hakukohteella ei ole omaa alkamiskautta, kuten kk-hakukohteilla yleensä (haun alkamiskausi).
+    koulutuksenAlkamisvuosi: Option[Int] = None,
+    koulutuksenAlkamiskausiuri: Option[String] = None,
     tila: Option[String] = Some("julkaistu"),
     koulutuksenAlkamispaivamaara: Option[java.time.OffsetDateTime] = None
   ): Unit = {
@@ -220,6 +221,13 @@ trait ExternalKKHakijatTestUtils {
       "Insert test kk-hakukohde"
     )
   }
+
+  /** Hakukohde ilman järjestyspaikkaa, esim. julkaisematon kouta-hakukohde. */
+  def poistaJarjestyspaikka(hakukohdeOid: String): Unit =
+    db.run(
+      sqlu"""UPDATE gen.gen_hakukohde SET jarjestyspaikka_oid = NULL WHERE hakukohde_oid = $hakukohdeOid""",
+      "Remove test kk-hakukohde jarjestyspaikka"
+    )
 
   def insertValintatapajonoKoodi(koodiuri: String, nimiFi: Option[String]): Unit = {
     val koodiarvo = koodiuri.stripPrefix("valintatapajono_")
