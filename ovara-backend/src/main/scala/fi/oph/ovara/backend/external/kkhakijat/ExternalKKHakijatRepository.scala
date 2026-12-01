@@ -201,7 +201,6 @@ class ExternalKKHakijatRepository(db: ReadOnlyDatabase) extends KKHakijatExtract
             ht.hakemus_oid,
             ht.hakukohde_oid,
             ht.hakutoivenumero,
-            hk.organisaatio_oid,
             hk.jarjestyspaikka_oid,
             ht.vastaanottotieto,
             ht.ilmoittautumisen_tila,

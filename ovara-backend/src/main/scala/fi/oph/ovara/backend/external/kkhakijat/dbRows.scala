@@ -505,7 +505,6 @@ case class KKHakemusRow(
   hakemusOid: String,
   hakukohdeOid: String,
   hakutoivenumero: Int,
-  organisaatioOid: Option[String],
   jarjestyspaikkaOid: Option[String],
   vastaanottotieto: Option[String],
   ilmoittautumisenTila: Option[String],
@@ -575,7 +574,8 @@ case class KKHakemusRow(
       hakuVuosi = hakuVuosi,
       hakuKausi = hakuKausi,
       hakemusnumero = hakemusnumero,
-      organisaatio = organisaatioOid.getOrElse(""),
+      // Suren tapaan hakukohteen tarjoaja eli järjestyspaikka, ei hakukohteen organisaatio (kouta-omistaja).
+      organisaatio = jarjestyspaikkaOid.getOrElse(""),
       hakukohde = hakukohdeOid,
       hakemusViimeinenMuokkausAikaleima = hakemusViimeinenMuokkausAikaleima,
       hakemusJattoAikaleima = hakemusJattoAikaleima,
