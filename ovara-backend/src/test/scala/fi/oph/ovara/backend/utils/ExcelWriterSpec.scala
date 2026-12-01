@@ -4071,6 +4071,13 @@ class ExcelWriterSpec extends AnyFlatSpec {
       validateRow(sheet, rowIndex + 1, expectedRow)
     }
 
+    // Kiinteät sarakeleveydet (1/256 merkin yksiköissä): max(otsikko, sisältö) + 2,
+    // valintatapajonosarakkeet kapeina ja yo-sarakkeet otsikon (koekoodin) mukaan
+    assert(sheet.getColumnWidth(0) == (18 + 2) * 256) // "Sukunimi SV" lyhyempi kuin sisältö
+    assert(sheet.getColumnWidth(8) == (80 + 2) * 256) // hakukohteen nimi
+    (14 to 18).foreach(index => assert(sheet.getColumnWidth(index) == 12 * 256, s"jonosarake $index"))
+    assert(sheet.getColumnWidth(20) == ("raportti.viimVastaanottopaiva".length + 2) * 256) // otsikko leveämpi
+    assert(sheet.getColumnWidth(expectedHeaders.length - 1) == (1 + 2) * 256)              // yo-koe "M"
     assert(wb.getSheetAt(0).getPhysicalNumberOfRows == 4)
     assert(wb.getSheetAt(0).getRow(4) == null)
   }
