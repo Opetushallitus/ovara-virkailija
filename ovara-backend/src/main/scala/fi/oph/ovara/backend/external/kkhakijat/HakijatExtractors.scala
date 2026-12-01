@@ -89,7 +89,6 @@ class KKHakijatExtractors extends Extractors with GenericOvaraJsonFormats {
       hakemusOid = r.nextString(),
       hakukohdeOid = r.nextString(),
       hakutoivenumero = r.nextInt(),
-      organisaatioOid = r.nextStringOption(),
       jarjestyspaikkaOid = r.nextStringOption(),
       vastaanottotieto = r.nextStringOption(),
       ilmoittautumisenTila = r.nextStringOption(),

@@ -279,6 +279,16 @@ class ExternalKKHakijatServiceTest
     }
   }
 
+  // organisaatio on järjestyspaikka (ks. ExternalKKHakijatControllerTest.organisaatioIsTheJarjestyspaikka).
+  it should "show an empty organisaatio for a hakutoive without järjestyspaikka" in {
+    seedMinimalHakija()
+    poistaJarjestyspaikka(HAKUKOHDE_OID)
+
+    val response = getKKHakijatAsPaakayttaja(HAKU_OID, Some(HAKUKOHDE_OID), None)
+
+    assert(getOnlyHakija(response).hakemukset.map(_.organisaatio) == Seq(""))
+  }
+
   it should "drop a hakutoive without järjestyspaikka from an organisaatioOid query" in {
     seedMinimalHakija()
     poistaJarjestyspaikka(HAKUKOHDE_OID)
