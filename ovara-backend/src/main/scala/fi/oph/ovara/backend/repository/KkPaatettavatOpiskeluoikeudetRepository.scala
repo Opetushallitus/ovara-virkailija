@@ -75,7 +75,7 @@ class KkPaatettavatOpiskeluoikeudetRepository extends Extractors {
     query
   }
 
-   private def henkiloidenKaikkiOiditQueryStr(oppijanumerot: List[String]): String =
+  private def henkiloidenKaikkiOiditQueryStr(oppijanumerot: List[String]): String =
     s"""SELECT kaikki.henkilo_oid FROM gen.gen_henkilo kaikki
         WHERE kaikki.oppijanumero IN (${RepositoryUtils.makeListOfValuesQueryStr(oppijanumerot)})"""
 

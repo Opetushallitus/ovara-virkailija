@@ -1269,15 +1269,19 @@ object ExcelWriter {
         distinctSortedValintatapajonotInQueryResult,
         translations
       )
-      hakukohteenValinnanTilanKuvaukset.foreach(kielistettyValinnanTilanKuvaus => {
-        cellIndex = writeKielistettyToCell(
-          hakijanHakutoiveRow,
-          bodyTextCellStyle,
-          cellIndex,
-          kielistettyValinnanTilanKuvaus,
-          asiointikieli
-        )
-      })
+      hakukohteenValinnanTilanKuvaukset.foreach {
+        case Some(kielistettyValinnanTilanKuvaus) =>
+          cellIndex = writeKielistettyToCell(
+            hakijanHakutoiveRow,
+            bodyTextCellStyle,
+            cellIndex,
+            kielistettyValinnanTilanKuvaus,
+            asiointikieli
+          )
+        case None =>
+          // Hakutoive ei kuulu tähän valintatapajonoon: jätetään solu luomatta muistin säästämiseksi
+          cellIndex += 1
+      }
 
       cellIndex = writeOptionTranslationToCell(
         hakijanHakutoiveRow,
@@ -1349,9 +1353,13 @@ object ExcelWriter {
         val hakutoiveArvosanat             = hakutoive.arvosanat
         val hakutoiveenArvosanatCellValues =
           createHakutoiveenArvosanatWritableValues(hakutoiveArvosanat, allSortedYoKokeet)
-        hakutoiveenArvosanatCellValues.foreach(arvosanaValue => {
-          cellIndex = writeStrToCell(hakijanHakutoiveRow, bodyTextCellStyle, cellIndex, arvosanaValue)
-        })
+        hakutoiveenArvosanatCellValues.foreach {
+          case Some(arvosanaValue) =>
+            cellIndex = writeStrToCell(hakijanHakutoiveRow, bodyTextCellStyle, cellIndex, arvosanaValue)
+          case None =>
+            // Ei arvosanaa tästä yo-kokeesta: jätetään solu luomatta muistin säästämiseksi
+            cellIndex += 1
+        }
       }
     })
   }
