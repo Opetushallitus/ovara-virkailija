@@ -94,7 +94,7 @@ jobs:
           git clone https://github.com/Opetushallitus/ci-tools.git
           source ci-tools/common/setup-tools.sh
           export ARTIFACT_NAME="ovara-backend"
-          export BASE_IMAGE="baseimage-fatjar-openjdk21:master"
+          export BASE_IMAGE="baseimage-fatjar-openjdk21:ga-381"
           source ci-tools/common/setup-tools.sh
           mv ovara-backend/target/ovara-backend-*.jar $DOCKER_BUILD_DIR/artifact/${ARTIFACT_NAME}.jar
           cp -vr ovara-backend/src/main/resources/oph-configuration $DOCKER_BUILD_DIR/config/oph-configuration/
