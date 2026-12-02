@@ -3,9 +3,10 @@ package fi.oph.ovara.backend.utils
 import fi.oph.ovara.backend.domain.*
 import fi.oph.ovara.backend.utils.Constants.*
 import fi.oph.ovara.backend.utils.ExcelWriterUtils.*
-import org.apache.poi.ss.usermodel.HorizontalAlignment
+import org.apache.poi.ss.usermodel.*
 import org.apache.poi.ss.util.{CellRangeAddress, WorkbookUtil}
-import org.apache.poi.xssf.usermodel.*
+import org.apache.poi.xssf.streaming.{SXSSFSheet, SXSSFWorkbook}
+import org.apache.poi.xssf.usermodel.XSSFWorkbook
 import org.slf4j.{Logger, LoggerFactory}
 
 import java.time.LocalDateTime
@@ -41,10 +42,10 @@ object ExcelWriter {
   }
 
   def createOrganisaatioHeadingRow(
-    sheet: XSSFSheet,
+    sheet: Sheet,
     initialRowIndex: Int,
-    indentedHeadingCellStyle: XSSFCellStyle,
-    headingCellStyle: XSSFCellStyle,
+    indentedHeadingCellStyle: CellStyle,
+    headingCellStyle: CellStyle,
     asiointikieli: String,
     hierarkiaWithHakukohteet: OrganisaatioHierarkiaWithHakukohteet,
     raporttiColumnTitlesWithIndex: List[(String, Int)]
@@ -77,9 +78,9 @@ object ExcelWriter {
   }
 
   private def addOrgSubHeading(
-    sheet: XSSFSheet,
+    sheet: Sheet,
     initialRowIndex: Int,
-    orgSubHeadingCellStyle: XSSFCellStyle,
+    orgSubHeadingCellStyle: CellStyle,
     organisaatioHierarkiaWithHakukohteet: OrganisaatioHierarkiaWithHakukohteet,
     asiointikieli: String
   ) = {
@@ -104,10 +105,10 @@ object ExcelWriter {
   }
 
   private def createKoulutuksetToteutuksetHakukohteetRow(
-    sheet: XSSFSheet,
+    sheet: Sheet,
     initialRowIndex: Int,
-    cellStyle: XSSFCellStyle,
-    hakukohteenNimiCellStyle: XSSFCellStyle,
+    cellStyle: CellStyle,
+    hakukohteenNimiCellStyle: CellStyle,
     kth: KoulutusToteutusHakukohdeResult,
     asiointikieli: String,
     translations: Map[String, String]
@@ -178,15 +179,15 @@ object ExcelWriter {
   }
 
   def createKoulutuksetToteutuksetHakukohteetResultRows(
-    workbook: XSSFWorkbook,
-    sheet: XSSFSheet,
+    workbook: Workbook,
+    sheet: Sheet,
     hierarkiatWithHakukohteet: List[OrganisaatioHierarkiaWithHakukohteet],
     initialRowIndex: Int,
-    headingCellStyle: XSSFCellStyle,
-    bodyTextCellStyle: XSSFCellStyle,
-    hakukohteenNimiTextCellStyle: XSSFCellStyle,
-    headingFont: XSSFFont,
-    subHeadingFont: XSSFFont,
+    headingCellStyle: CellStyle,
+    bodyTextCellStyle: CellStyle,
+    hakukohteenNimiTextCellStyle: CellStyle,
+    headingFont: Font,
+    subHeadingFont: Font,
     asiointikieli: String,
     raporttiColumnTitlesWithIndex: List[(String, Int)],
     raporttityyppi: String,
@@ -203,12 +204,12 @@ object ExcelWriter {
           indent = 2
         }
 
-        val indentedHeadingCellStyle: XSSFCellStyle = workbook.createCellStyle()
+        val indentedHeadingCellStyle: CellStyle = workbook.createCellStyle()
         indentedHeadingCellStyle.setFont(headingFont)
         indentedHeadingCellStyle.setAlignment(HorizontalAlignment.LEFT)
         indentedHeadingCellStyle.setIndention(indent.toShort)
 
-        val subHeadingCellStyle: XSSFCellStyle = workbook.createCellStyle()
+        val subHeadingCellStyle: CellStyle = workbook.createCellStyle()
         subHeadingCellStyle.setFont(subHeadingFont)
         subHeadingCellStyle.setAlignment(HorizontalAlignment.LEFT)
         subHeadingCellStyle.setIndention(indent.toShort)
@@ -278,9 +279,9 @@ object ExcelWriter {
     currentRowIndex
   }
 
-  private def createHeadingFont(workbook: XSSFWorkbook, headingCellStyle: XSSFCellStyle): XSSFFont = {
-    val headingFont                = workbook.createFont()
-    val dataformat: XSSFDataFormat = workbook.createDataFormat()
+  private def createHeadingFont(workbook: Workbook, headingCellStyle: CellStyle): Font = {
+    val headingFont            = workbook.createFont()
+    val dataformat: DataFormat = workbook.createDataFormat()
     headingFont.setFontHeightInPoints(12)
     headingFont.setBold(true)
     headingCellStyle.setFont(headingFont)
@@ -289,21 +290,21 @@ object ExcelWriter {
     headingFont
   }
 
-  private def createSubHeadingFont(workbook: XSSFWorkbook): XSSFFont = {
+  private def createSubHeadingFont(workbook: Workbook): Font = {
     val subHeadingFont = workbook.createFont()
     subHeadingFont.setFontHeightInPoints(9)
     subHeadingFont.setItalic(true)
     subHeadingFont
   }
 
-  private def createSummaryRowFont(workbook: XSSFWorkbook): XSSFFont = {
+  private def createSummaryRowFont(workbook: Workbook): Font = {
     val subHeadingFont = workbook.createFont()
     subHeadingFont.setFontHeightInPoints(10)
     subHeadingFont.setBold(true)
     subHeadingFont
   }
 
-  private def createBodyTextFont(workbook: XSSFWorkbook, bodyTextCellStyle: XSSFCellStyle): XSSFFont = {
+  private def createBodyTextFont(workbook: Workbook, bodyTextCellStyle: CellStyle): Font = {
     val bodyTextFont = workbook.createFont()
     bodyTextFont.setFontHeightInPoints(10)
 
@@ -312,20 +313,20 @@ object ExcelWriter {
     bodyTextFont
   }
 
-  private def createNumericCellStyle(workbook: XSSFWorkbook): XSSFCellStyle = {
+  private def createNumericCellStyle(workbook: Workbook): CellStyle = {
     val numericCellStyle = workbook.createCellStyle()
     numericCellStyle.setDataFormat(workbook.createDataFormat().getFormat("0"))
     numericCellStyle
   }
 
-  private def createBodyTextCellStyle(workbook: XSSFWorkbook): XSSFCellStyle = {
+  private def createBodyTextCellStyle(workbook: Workbook): CellStyle = {
     val bodyTextCellStyle = workbook.createCellStyle()
     val bodyTextFont      = createBodyTextFont(workbook, bodyTextCellStyle)
     bodyTextCellStyle.setWrapText(true)
     bodyTextCellStyle
   }
 
-  private def createSummaryCellStyle(workbook: XSSFWorkbook): XSSFCellStyle = {
+  private def createSummaryCellStyle(workbook: Workbook): CellStyle = {
     val summaryCellStyle = workbook.createCellStyle()
     val summaryFont      = createSummaryRowFont(workbook)
     summaryCellStyle.setFont(summaryFont)
@@ -341,10 +342,10 @@ object ExcelWriter {
     val workbook: XSSFWorkbook = new XSSFWorkbook()
     try {
       LOG.info("Creating new KoulutuksetToteutuksetHakukohteetExcel from db results")
-      val sheet: XSSFSheet                            = workbook.createSheet()
-      val headingCellStyle: XSSFCellStyle             = workbook.createCellStyle()
-      val bodyTextCellStyle: XSSFCellStyle            = workbook.createCellStyle()
-      val hakukohteenNimiTextCellStyle: XSSFCellStyle = workbook.createCellStyle()
+      val sheet: Sheet                            = workbook.createSheet()
+      val headingCellStyle: CellStyle             = workbook.createCellStyle()
+      val bodyTextCellStyle: CellStyle            = workbook.createCellStyle()
+      val hakukohteenNimiTextCellStyle: CellStyle = workbook.createCellStyle()
 
       val headingFont    = createHeadingFont(workbook, headingCellStyle)
       val subHeadingFont = createSubHeadingFont(workbook)
@@ -392,7 +393,7 @@ object ExcelWriter {
       )
 
       // Erillinen välilehti hakuparametreille
-      val parametritSheet: XSSFSheet = workbook.createSheet()
+      val parametritSheet: Sheet = workbook.createSheet()
 
       createHakuparametritSheet(
         commonExcelParams,
@@ -416,8 +417,8 @@ object ExcelWriter {
 
   private def createHakuparametritSheet(
     commonExcelParams: CommonExcelParams,
-    workbook: XSSFWorkbook,
-    parametritSheet: XSSFSheet,
+    workbook: Workbook,
+    parametritSheet: Sheet,
     raportinNimi: String,
     tietosuojaohje: Boolean = false,
     sheetIndex: Int = 1
@@ -427,7 +428,12 @@ object ExcelWriter {
       sheetIndex,
       WorkbookUtil.createSafeSheetName(translations.getOrElse("raportti.hakuparametrit", "raportti.hakuparametrit"))
     )
-    val paramHeadingCellStyle: XSSFCellStyle = workbook.createCellStyle()
+    // Striimaavassa workbookissa autoSizeColumn vaatii sarakkeiden seurannan etukäteen
+    parametritSheet match {
+      case sxssfSheet: SXSSFSheet => sxssfSheet.trackAllColumnsForAutoSizing()
+      case _                      =>
+    }
+    val paramHeadingCellStyle: CellStyle = workbook.createCellStyle()
     createHeadingFont(workbook, paramHeadingCellStyle)
 
     var rowIndex = 0
@@ -534,8 +540,8 @@ object ExcelWriter {
   }
 
   private def writeKorkeakouluKoulutuksetToteutuksetHakukohteetKoulutuksittainRows(
-    sheet: XSSFSheet,
-    bodyTextCellStyle: XSSFCellStyle,
+    sheet: Sheet,
+    bodyTextCellStyle: CellStyle,
     currentRowIndex: Int,
     korkeakouluKoulutuksetToteutuksetHakukohteetResults: Seq[KorkeakouluKoulutusToteutusHakukohdeResult],
     asiointikieli: String,
@@ -583,8 +589,8 @@ object ExcelWriter {
   }
 
   private def writeKorkeakouluKoulutuksetToteutuksetHakukohteetToteutuksittainRows(
-    sheet: XSSFSheet,
-    bodyTextCellStyle: XSSFCellStyle,
+    sheet: Sheet,
+    bodyTextCellStyle: CellStyle,
     currentRowIndex: Int,
     korkeakouluKoulutuksetToteutuksetHakukohteetResults: Seq[KorkeakouluKoulutusToteutusHakukohdeResult],
     asiointikieli: String,
@@ -624,8 +630,8 @@ object ExcelWriter {
   }
 
   private def writeKorkeakouluKoulutuksetToteutuksetHakukohteetHakukohteittainRows(
-    sheet: XSSFSheet,
-    bodyTextCellStyle: XSSFCellStyle,
+    sheet: Sheet,
+    bodyTextCellStyle: CellStyle,
     currentRowIndex: Int,
     korkeakouluKoulutuksetToteutuksetHakukohteetResults: Seq[KorkeakouluKoulutusToteutusHakukohdeResult],
     asiointikieli: String,
@@ -681,9 +687,9 @@ object ExcelWriter {
     val workbook: XSSFWorkbook = new XSSFWorkbook()
     try {
       LOG.info("Creating new KkKoulutuksetToteutuksetHakukohteetExcel from db results")
-      val sheet: XSSFSheet                 = workbook.createSheet()
-      val headingCellStyle: XSSFCellStyle  = workbook.createCellStyle()
-      val bodyTextCellStyle: XSSFCellStyle = workbook.createCellStyle()
+      val sheet: Sheet                 = workbook.createSheet()
+      val headingCellStyle: CellStyle  = workbook.createCellStyle()
+      val bodyTextCellStyle: CellStyle = workbook.createCellStyle()
 
       createHeadingFont(workbook, headingCellStyle)
       createSubHeadingFont(workbook)
@@ -828,7 +834,7 @@ object ExcelWriter {
       }
 
       // Erillinen välilehti hakuparametreille
-      val parametritSheet: XSSFSheet = workbook.createSheet()
+      val parametritSheet: Sheet = workbook.createSheet()
       createHakuparametritSheet(
         commonExcelParams,
         workbook,
@@ -850,11 +856,11 @@ object ExcelWriter {
   }
 
   def createHeadingRow(
-    sheet: XSSFSheet,
+    sheet: Sheet,
     translations: Map[String, String],
     currentRowIndex: Int,
     fieldNames: List[String],
-    headingCellStyle: XSSFCellStyle
+    headingCellStyle: CellStyle
   ): Int = {
     val headingRow = sheet.createRow(currentRowIndex)
     fieldNames.zipWithIndex.foreach((fieldName, index) => {
@@ -869,12 +875,12 @@ object ExcelWriter {
   }
 
   def createHeadingRowWithValintatapajonotAndYoArvosanat(
-    sheet: XSSFSheet,
+    sheet: Sheet,
     translations: Map[String, String],
     currentRowIndex: Int,
     fieldNames: List[String],
     origFieldNames: List[String],
-    headingCellStyle: XSSFCellStyle
+    headingCellStyle: CellStyle
   ): Int = {
     val headingRow = sheet.createRow(currentRowIndex)
     fieldNames.zipWithIndex.foreach((fieldName, index) => {
@@ -894,8 +900,8 @@ object ExcelWriter {
   }
 
   private def writeToisenAsteenHakijatRows(
-    sheet: XSSFSheet,
-    bodyTextCellStyle: XSSFCellStyle,
+    sheet: Sheet,
+    bodyTextCellStyle: CellStyle,
     currentRowIndex: Int,
     hakijoidenHakutoiveet: Seq[ToisenAsteenHakija],
     asiointikieli: String,
@@ -1052,15 +1058,15 @@ object ExcelWriter {
   ): XSSFWorkbook = {
     val workbook: XSSFWorkbook = new XSSFWorkbook()
     LOG.info("Creating new ToisenAsteenHakijatExcel from db results")
-    val sheet: XSSFSheet = workbook.createSheet()
-    val translations     = commonExcelParams.translations
+    val sheet: Sheet = workbook.createSheet()
+    val translations = commonExcelParams.translations
     workbook.setSheetName(
       0,
       WorkbookUtil.createSafeSheetName(translations.getOrElse("raportti.yhteenveto", "raportti.yhteenveto"))
     )
 
-    val headingCellStyle: XSSFCellStyle  = workbook.createCellStyle()
-    val bodyTextCellStyle: XSSFCellStyle = workbook.createCellStyle()
+    val headingCellStyle: CellStyle  = workbook.createCellStyle()
+    val bodyTextCellStyle: CellStyle = workbook.createCellStyle()
 
     createHeadingFont(workbook, headingCellStyle)
     createBodyTextFont(workbook, bodyTextCellStyle)
@@ -1082,7 +1088,7 @@ object ExcelWriter {
     )
 
     // Erillinen välilehti hakuparametreille
-    val parametritSheet: XSSFSheet = workbook.createSheet()
+    val parametritSheet: Sheet = workbook.createSheet()
     createHakuparametritSheet(
       commonExcelParams,
       workbook,
@@ -1148,16 +1154,16 @@ object ExcelWriter {
   }
 
   def createValintatapajonokohtainenTilaHeadingRow(
-    workbook: XSSFWorkbook,
-    sheet: XSSFSheet,
+    workbook: Workbook,
+    sheet: Sheet,
     translations: Map[String, String],
     currentRowIndex: Int,
     fieldNames: List[String],
     valintatapajonot: Seq[Valintatapajono],
     naytaHetu: Boolean
   ): Int = {
-    val headingRow                      = sheet.createRow(currentRowIndex)
-    val headingCellStyle: XSSFCellStyle = workbook.createCellStyle()
+    val headingRow                  = sheet.createRow(currentRowIndex)
+    val headingCellStyle: CellStyle = workbook.createCellStyle()
     createHeadingFont(workbook, headingCellStyle)
     headingCellStyle.setAlignment(HorizontalAlignment.CENTER)
 
@@ -1188,8 +1194,8 @@ object ExcelWriter {
   }
 
   private def writeKKHakijatRows(
-    sheet: XSSFSheet,
-    bodyTextCellStyle: XSSFCellStyle,
+    sheet: Sheet,
+    bodyTextCellStyle: CellStyle,
     currentRowIndex: Int,
     hakijoidenHakutoiveet: Seq[KkHakija],
     asiointikieli: String,
@@ -1365,7 +1371,7 @@ object ExcelWriter {
   }
 
   private def setKkHakijatColumnWidths(
-    sheet: XSSFSheet,
+    sheet: Sheet,
     headingRowIndex: Int,
     headingFieldNames: List[String],
     valintatapajonojenLkm: Int,
@@ -1400,20 +1406,22 @@ object ExcelWriter {
     maybeNaytaPostiosoite: Option[Boolean] = None,
     yokokeet: Vector[Koodi],
     commonExcelParams: CommonExcelParams
-  ): XSSFWorkbook = {
-    val workbook: XSSFWorkbook = new XSSFWorkbook()
+  ): Workbook = {
+    // Striimaava workbook
+    val workbook: SXSSFWorkbook = new SXSSFWorkbook(null, 100, true, false)
     LOG.info("Creating new KkHakijatExcel from db results")
-    val sheet: XSSFSheet = workbook.createSheet()
-    val translations     = commonExcelParams.translations
+    val sheet: Sheet = workbook.createSheet()
+    val translations = commonExcelParams.translations
     workbook.setSheetName(
       0,
       WorkbookUtil.createSafeSheetName(translations.getOrElse("raportti.yhteenveto", "raportti.yhteenveto"))
     )
 
-    val headingCellStyle: XSSFCellStyle  = workbook.createCellStyle()
-    val bodyTextCellStyle: XSSFCellStyle = workbook.createCellStyle()
+    val headingCellStyle: CellStyle  = workbook.createCellStyle()
+    val bodyTextCellStyle: CellStyle = workbook.createCellStyle()
 
     createHeadingFont(workbook, headingCellStyle)
+    headingCellStyle.setWrapText(true)
     createBodyTextFont(workbook, bodyTextCellStyle)
 
     var currentRowIndex = 0
@@ -1460,6 +1468,15 @@ object ExcelWriter {
       headingCellStyle
     )
 
+    // Kiinteät sarakeleveydet
+    setKkHakijatColumnWidths(
+      sheet = sheet,
+      headingRowIndex = headingRowIndex,
+      headingFieldNames = headingFieldNames,
+      valintatapajonojenLkm = distinctSortedValintatapajonotInQueryResult.length,
+      yoKokeidenLkm = if (naytaArvosanat) allYoKokeet.length else 0
+    )
+
     writeKKHakijatRows(
       sheet = sheet,
       bodyTextCellStyle = bodyTextCellStyle,
@@ -1474,18 +1491,10 @@ object ExcelWriter {
       allSortedYoKokeet = allYoKokeet
     )
 
-    // Kiinteät sarakeleveydet
-    setKkHakijatColumnWidths(
-      sheet = sheet,
-      headingRowIndex = headingRowIndex,
-      headingFieldNames = headingFieldNames,
-      valintatapajonojenLkm = distinctSortedValintatapajonotInQueryResult.length,
-      yoKokeidenLkm = if (naytaArvosanat) allYoKokeet.length else 0
-    )
-
     // yo-kokeiden selitteet jos yo-arvosanat näkyvissä
     if (naytaArvosanat) {
-      val yoKokeetSheet: XSSFSheet = workbook.createSheet()
+      val yoKokeetSheet: SXSSFSheet = workbook.createSheet()
+      yoKokeetSheet.trackAllColumnsForAutoSizing()
       workbook.setSheetName(
         1,
         WorkbookUtil.createSafeSheetName(translations.getOrElse("raportti.yo-kokeet", "raportti.yo-kokeet"))
@@ -1495,13 +1504,15 @@ object ExcelWriter {
       val yoKoeTitles = List("yokoelyhenne", "yokoeselite")
       yokokeetRowIndex = createHeadingRow(yoKokeetSheet, translations, yokokeetRowIndex, yoKoeTitles, headingCellStyle)
       // yo-kokeiden selitteet koodistosta
+      val yoKoeCellStyle        = createBodyTextCellStyle(workbook)
+      val yoKoeNumericCellStyle = createNumericCellStyle(workbook)
       yokokeet.foreach { yokoe =>
         val row       = yoKokeetSheet.createRow(yokokeetRowIndex)
         val yoRowData = List(
           yokoe.koodiarvo,
           yokoe.koodinimi(Kieli.withName(commonExcelParams.asiointikieli))
         )
-        createRowCells(yoRowData, row, workbook, createBodyTextCellStyle(workbook))
+        createRowCells(yoRowData, row, workbook, yoKoeCellStyle, Some(yoKoeNumericCellStyle))
         yokokeetRowIndex += 1
       }
       // Asetetaan lopuksi kolumnien leveys automaattisesti leveimmän arvon mukaan
@@ -1511,8 +1522,8 @@ object ExcelWriter {
     }
 
     // Erillinen välilehti hakuparametreille
-    val parametriSheetIndex        = if (naytaArvosanat) 2 else 1
-    val parametritSheet: XSSFSheet = workbook.createSheet()
+    val parametriSheetIndex    = if (naytaArvosanat) 2 else 1
+    val parametritSheet: Sheet = workbook.createSheet()
     createHakuparametritSheet(
       commonExcelParams,
       workbook,
@@ -1542,15 +1553,15 @@ object ExcelWriter {
   ): XSSFWorkbook = {
     val workbook: XSSFWorkbook = new XSSFWorkbook()
     LOG.info("Creating new HakeneetHyvaksytytVastaanottaneet excel from db results")
-    val sheet: XSSFSheet = workbook.createSheet()
-    val translations     = commonExcelParams.translations
+    val sheet: Sheet = workbook.createSheet()
+    val translations = commonExcelParams.translations
     workbook.setSheetName(
       0,
       WorkbookUtil.createSafeSheetName(translations.getOrElse("raportti.yhteenveto", "raportti.yhteenveto"))
     )
 
-    val headingCellStyle: XSSFCellStyle = workbook.createCellStyle()
-    val headingFont                     = createHeadingFont(workbook, headingCellStyle)
+    val headingCellStyle: CellStyle = workbook.createCellStyle()
+    val headingFont                 = createHeadingFont(workbook, headingCellStyle)
 
     var currentRowIndex = 0
 
@@ -1666,7 +1677,7 @@ object ExcelWriter {
     }
 
     // Erillinen välilehti hakuparametreille
-    val parametritSheet: XSSFSheet = workbook.createSheet()
+    val parametritSheet: Sheet = workbook.createSheet()
     createHakuparametritSheet(
       commonExcelParams,
       workbook,
@@ -1737,16 +1748,16 @@ object ExcelWriter {
   ): XSSFWorkbook = {
     val workbook: XSSFWorkbook = new XSSFWorkbook()
     LOG.info("Creating new KkHakeneetHyvaksytytVastaanottaneet excel from db results")
-    val sheet: XSSFSheet = workbook.createSheet()
-    val translations     = commonExcelParams.translations
-    val asiointikieli    = commonExcelParams.asiointikieli
+    val sheet: Sheet  = workbook.createSheet()
+    val translations  = commonExcelParams.translations
+    val asiointikieli = commonExcelParams.asiointikieli
     workbook.setSheetName(
       0,
       WorkbookUtil.createSafeSheetName(translations.getOrElse("raportti.yhteenveto", "raportti.yhteenveto"))
     )
 
-    val headingCellStyle: XSSFCellStyle = workbook.createCellStyle()
-    val headingFont                     = createHeadingFont(workbook, headingCellStyle)
+    val headingCellStyle: CellStyle = workbook.createCellStyle()
+    val headingFont                 = createHeadingFont(workbook, headingCellStyle)
 
     var currentRowIndex = 0
 
@@ -1854,7 +1865,7 @@ object ExcelWriter {
       )
 
       // Erillinen välilehti hakuparametreille
-      val parametritSheet: XSSFSheet = workbook.createSheet()
+      val parametritSheet: Sheet = workbook.createSheet()
       createHakuparametritSheet(
         commonExcelParams,
         workbook,
@@ -1954,7 +1965,7 @@ object ExcelWriter {
       createRowCells(hakijatSummaryData, hakijatSummaryRow, workbook, createSummaryCellStyle(workbook))
 
       // Erillinen välilehti hakuparametreille
-      val parametritSheet: XSSFSheet = workbook.createSheet()
+      val parametritSheet: Sheet = workbook.createSheet()
       createHakuparametritSheet(
         commonExcelParams,
         workbook,
@@ -1984,11 +1995,11 @@ object ExcelWriter {
     val workbook: XSSFWorkbook = new XSSFWorkbook()
     try {
       LOG.info("Creating new KkPaatettavatOpiskeluoikeudetExcel from db results")
-      val translations                     = commonExcelParams.translations
-      val asiointikieli                    = commonExcelParams.asiointikieli
-      val sheet: XSSFSheet                 = workbook.createSheet()
-      val headingCellStyle: XSSFCellStyle  = workbook.createCellStyle()
-      val bodyTextCellStyle: XSSFCellStyle = workbook.createCellStyle()
+      val translations                 = commonExcelParams.translations
+      val asiointikieli                = commonExcelParams.asiointikieli
+      val sheet: Sheet                 = workbook.createSheet()
+      val headingCellStyle: CellStyle  = workbook.createCellStyle()
+      val bodyTextCellStyle: CellStyle = workbook.createCellStyle()
 
       createHeadingFont(workbook, headingCellStyle)
       createSubHeadingFont(workbook)
@@ -2072,7 +2083,7 @@ object ExcelWriter {
       }
 
       // Erillinen välilehti hakuparametreille
-      val parametritSheet: XSSFSheet = workbook.createSheet()
+      val parametritSheet: Sheet = workbook.createSheet()
       createHakuparametritSheet(
         commonExcelParams,
         workbook,
@@ -2098,9 +2109,9 @@ object ExcelWriter {
     translations: Map[String, String],
     data: List[KkHakeneetHyvaksytytVastaanottaneetResult | KkHakeneetHyvaksytytVastaanottaneetHakukohteittain],
     naytaHakutoiveet: Boolean,
-    sheet: XSSFSheet,
+    sheet: Sheet,
     currentRowIndex: Int,
-    workbook: XSSFWorkbook,
+    workbook: Workbook,
     tulostustapa: String
   ): Unit = {
     // yhteensä-rivi
@@ -2149,11 +2160,12 @@ object ExcelWriter {
 
   private def createRowCells(
     rowData: List[String | Int],
-    row: XSSFRow,
-    workbook: XSSFWorkbook,
-    firstCellStyle: XSSFCellStyle
+    row: Row,
+    workbook: Workbook,
+    firstCellStyle: CellStyle,
+    maybeNumericCellStyle: Option[CellStyle] = None
   ): Unit = {
-    val numericCellStyle = createNumericCellStyle(workbook)
+    val numericCellStyle = maybeNumericCellStyle.getOrElse(createNumericCellStyle(workbook))
     rowData.zipWithIndex.foreach { case (value, index) =>
       val cell = row.createCell(index)
       if (index == 0) {
@@ -2170,9 +2182,9 @@ object ExcelWriter {
 
   private def createHakukohteittainRowCells(
     rowData: List[String | Int],
-    row: XSSFRow,
-    workbook: XSSFWorkbook,
-    firstCellStyle: XSSFCellStyle
+    row: Row,
+    workbook: Workbook,
+    firstCellStyle: CellStyle
   ): Unit = {
     val numericCellStyle = createNumericCellStyle(workbook)
     rowData.zipWithIndex.foreach { case (value, index) =>
@@ -2191,9 +2203,9 @@ object ExcelWriter {
 
   private def createHakukohteittainSummaryRowCells(
     rowData: List[String | Int],
-    row: XSSFRow,
-    workbook: XSSFWorkbook,
-    headingCellStyle: XSSFCellStyle
+    row: Row,
+    workbook: Workbook,
+    headingCellStyle: CellStyle
   ): Unit = {
     val numericCellStyle = createNumericCellStyle(workbook)
     rowData.zipWithIndex.foreach { case (value, index) =>
