@@ -69,13 +69,13 @@ class ExcelWriterUtilsSpec extends AnyFlatSpec {
     assert(ExcelWriterUtils.createHakutoiveenArvosanatWritableValues(arvosanat, sortedArvosanaNames) == List())
   }
 
-  it should s"""return a list of "-" values when hakutoiveen arvosanat Map is empty""" in {
+  it should "return a list of None values when hakutoiveen arvosanat Map is empty" in {
     val arvosanat: Map[String, String] = Map()
     val sortedArvosanaNames            = List("A", "BB", "EA", "KE", "M")
 
     assert(
       ExcelWriterUtils
-        .createHakutoiveenArvosanatWritableValues(arvosanat, sortedArvosanaNames) == List("-", "-", "-", "-", "-")
+        .createHakutoiveenArvosanatWritableValues(arvosanat, sortedArvosanaNames) == List(None, None, None, None, None)
     )
   }
 
@@ -85,17 +85,29 @@ class ExcelWriterUtilsSpec extends AnyFlatSpec {
 
     assert(
       ExcelWriterUtils
-        .createHakutoiveenArvosanatWritableValues(arvosanat, sortedArvosanaNames) == List("E", "M", "C", "L", "E")
+        .createHakutoiveenArvosanatWritableValues(arvosanat, sortedArvosanaNames) == List(
+        Some("E"),
+        Some("M"),
+        Some("C"),
+        Some("L"),
+        Some("E")
+      )
     )
   }
 
-  it should s"""add "-" when there is no corresponding arvosana value in the hakutoiveen arvosanat Map""" in {
+  it should "return None when there is no corresponding arvosana value in the hakutoiveen arvosanat Map" in {
     val arvosanat           = Map("A" -> "E", "M" -> "E", "KE" -> "L")
     val sortedArvosanaNames = List("A", "BB", "EA", "KE", "M")
 
     assert(
       ExcelWriterUtils
-        .createHakutoiveenArvosanatWritableValues(arvosanat, sortedArvosanaNames) == List("E", "-", "-", "L", "E")
+        .createHakutoiveenArvosanatWritableValues(arvosanat, sortedArvosanaNames) == List(
+        Some("E"),
+        None,
+        None,
+        Some("L"),
+        Some("E")
+      )
     )
   }
 
@@ -112,7 +124,7 @@ class ExcelWriterUtilsSpec extends AnyFlatSpec {
     )
   }
 
-  it should s"return a list with empty Map values because hakukohteen valintatapajonot list is empty" in {
+  it should "return a list of None values because hakukohteen valintatapajonot list is empty" in {
     val hakutoiveenValintapajonot: Map[String, Seq[Valintatapajono]] = Map()
     val sortedValintatapajonot                                       = List(
       Valintatapajono(
@@ -153,11 +165,11 @@ class ExcelWriterUtilsSpec extends AnyFlatSpec {
         hakutoiveenValintapajonot,
         sortedValintatapajonot,
         translations
-      ) == List(Map(), Map(), Map())
+      ) == List(None, None, None)
     )
   }
 
-  it should "return a list with two valinnanTilanKuvaus values and one empty Map because two valintatapajono are found in hakukohteen valintatapajonot" in {
+  it should "return a list with two valinnanTilanKuvaus values and one None because two valintatapajono are found in hakukohteen valintatapajonot" in {
     val hakutoiveenValintapajonot: Map[String, Seq[Valintatapajono]] = Map(
       "1707384694164-3621431542682802084" ->
         List(
@@ -225,16 +237,20 @@ class ExcelWriterUtilsSpec extends AnyFlatSpec {
         sortedValintatapajonot,
         translations
       ) == List(
-        Map(
-          En -> "Hylätty, Et osallistunut valintakokeeseen",
-          Fi -> "Hylätty, Et osallistunut valintakokeeseen",
-          Sv -> "Hylätty, Et osallistunut valintakokeeseen SV"
+        Some(
+          Map(
+            En -> "Hylätty, Et osallistunut valintakokeeseen",
+            Fi -> "Hylätty, Et osallistunut valintakokeeseen",
+            Sv -> "Hylätty, Et osallistunut valintakokeeseen SV"
+          )
         ),
-        Map(),
-        Map(
-          En -> "Hylätty, Sinulla ei ole arvosanaa kemiasta tai arvosanasi ei ole kyllin hyvä.",
-          Fi -> "Hylätty, Sinulla ei ole arvosanaa kemiasta tai arvosanasi ei ole kyllin hyvä.",
-          Sv -> "Hylätty, Du har inget vitsord i kemi, eller ditt vitsord i kemi är inte tillräckligt högt."
+        None,
+        Some(
+          Map(
+            En -> "Hylätty, Sinulla ei ole arvosanaa kemiasta tai arvosanasi ei ole kyllin hyvä.",
+            Fi -> "Hylätty, Sinulla ei ole arvosanaa kemiasta tai arvosanasi ei ole kyllin hyvä.",
+            Sv -> "Hylätty, Du har inget vitsord i kemi, eller ditt vitsord i kemi är inte tillräckligt högt."
+          )
         )
       )
     )
@@ -291,15 +307,19 @@ class ExcelWriterUtilsSpec extends AnyFlatSpec {
         sortedValintatapajonot,
         translations
       ) == List(
-        Map(
-          En -> "Hyväksytty",
-          Fi -> "Hyväksytty",
-          Sv -> "Hyväksytty"
+        Some(
+          Map(
+            En -> "Hyväksytty",
+            Fi -> "Hyväksytty",
+            Sv -> "Hyväksytty"
+          )
         ),
-        Map(
-          En -> "Peruuntunut, hyväksytty toisessa valintatapajonossa",
-          Fi -> "Peruuntunut, hyväksytty toisessa valintatapajonossa",
-          Sv -> "Peruuntunut, hyväksytty toisessa valintatapajonossa"
+        Some(
+          Map(
+            En -> "Peruuntunut, hyväksytty toisessa valintatapajonossa",
+            Fi -> "Peruuntunut, hyväksytty toisessa valintatapajonossa",
+            Sv -> "Peruuntunut, hyväksytty toisessa valintatapajonossa"
+          )
         )
       )
     )

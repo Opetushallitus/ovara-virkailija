@@ -305,26 +305,20 @@ object ExcelWriterUtils {
   def createHakutoiveenArvosanatWritableValues(
     arvosanat: Map[String, String],
     allSortedArvosanaNames: Seq[String]
-  ): Seq[String] = {
-    allSortedArvosanaNames.map(arvosanaName =>
-      arvosanat.get(arvosanaName) match {
-        case Some(foundArvosana) => foundArvosana
-        case None                => "-"
-      }
-    )
+  ): Seq[Option[String]] = {
+    allSortedArvosanaNames.map(arvosanaName => arvosanat.get(arvosanaName))
   }
 
   def createHakutoiveenValintatapajonoWritableValues(
     hakukohteenValintatapajonot: Map[String, Seq[Valintatapajono]],
     allSortedValintatapajonot: Seq[Valintatapajono],
     translations: Map[String, String]
-  ): Seq[Kielistetty] = {
-    allSortedValintatapajonot.map(valintatapajono => {
-      hakukohteenValintatapajonot.get(valintatapajono.valintatapajonoOid) match {
-        case Some(foundValintatapajono) => createValintatapajonoCellValue(foundValintatapajono.head, translations)
-        case None                       => Map()
-      }
-    })
+  ): Seq[Option[Kielistetty]] = {
+    allSortedValintatapajonot.map(valintatapajono =>
+      hakukohteenValintatapajonot
+        .get(valintatapajono.valintatapajonoOid)
+        .map(foundValintatapajono => createValintatapajonoCellValue(foundValintatapajono.head, translations))
+    )
   }
 
   def createValintatapajonoCellValue(

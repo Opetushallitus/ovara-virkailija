@@ -1269,15 +1269,19 @@ object ExcelWriter {
         distinctSortedValintatapajonotInQueryResult,
         translations
       )
-      hakukohteenValinnanTilanKuvaukset.foreach(kielistettyValinnanTilanKuvaus => {
-        cellIndex = writeKielistettyToCell(
-          hakijanHakutoiveRow,
-          bodyTextCellStyle,
-          cellIndex,
-          kielistettyValinnanTilanKuvaus,
-          asiointikieli
-        )
-      })
+      hakukohteenValinnanTilanKuvaukset.foreach {
+        case Some(kielistettyValinnanTilanKuvaus) =>
+          cellIndex = writeKielistettyToCell(
+            hakijanHakutoiveRow,
+            bodyTextCellStyle,
+            cellIndex,
+            kielistettyValinnanTilanKuvaus,
+            asiointikieli
+          )
+        case None =>
+          // Hakutoive ei kuulu tähän valintatapajonoon: jätetään solu luomatta muistin säästämiseksi
+          cellIndex += 1
+      }
 
       cellIndex = writeOptionTranslationToCell(
         hakijanHakutoiveRow,
@@ -1349,11 +1353,44 @@ object ExcelWriter {
         val hakutoiveArvosanat             = hakutoive.arvosanat
         val hakutoiveenArvosanatCellValues =
           createHakutoiveenArvosanatWritableValues(hakutoiveArvosanat, allSortedYoKokeet)
-        hakutoiveenArvosanatCellValues.foreach(arvosanaValue => {
-          cellIndex = writeStrToCell(hakijanHakutoiveRow, bodyTextCellStyle, cellIndex, arvosanaValue)
-        })
+        hakutoiveenArvosanatCellValues.foreach {
+          case Some(arvosanaValue) =>
+            cellIndex = writeStrToCell(hakijanHakutoiveRow, bodyTextCellStyle, cellIndex, arvosanaValue)
+          case None =>
+            // Ei arvosanaa tästä yo-kokeesta: jätetään solu luomatta muistin säästämiseksi
+            cellIndex += 1
+        }
       }
     })
+  }
+
+  private def setKkHakijatColumnWidths(
+    sheet: XSSFSheet,
+    headingRowIndex: Int,
+    headingFieldNames: List[String],
+    valintatapajonojenLkm: Int,
+    yoKokeidenLkm: Int
+  ): Unit = {
+    val headingRow              = sheet.getRow(headingRowIndex)
+    val valintatapajonoStart    = headingFieldNames.indexOf("valintatiedonPvm") + 1
+    val valintatapajonoIndeksit =
+      if (valintatapajonojenLkm > 0) valintatapajonoStart until valintatapajonoStart + valintatapajonojenLkm
+      else Range(0, 0)
+    val yoKoeStart = headingFieldNames.length - yoKokeidenLkm
+
+    headingFieldNames.zipWithIndex.foreach { case (fieldName, index) =>
+      val leveysMerkkeina =
+        if (valintatapajonoIndeksit.contains(index)) {
+          KK_HAKIJAT_VALINTATAPAJONO_LEVEYS
+        } else {
+          val otsikonPituus = Option(headingRow.getCell(index)).map(_.getStringCellValue.length).getOrElse(0)
+          // yo-arvosana on yksi kirjain, joten sarakkeen leveyden määrää otsikko (koekoodi)
+          val sisallonLeveys =
+            if (index >= yoKoeStart) 1 else KK_HAKIJAT_SISALLON_LEVEYDET.getOrElse(fieldName, otsikonPituus)
+          math.max(otsikonPituus, sisallonLeveys) + KK_HAKIJAT_SARAKKEEN_LISATILA
+        }
+      sheet.setColumnWidth(index, math.min(leveysMerkkeina, EXCEL_MAX_SARAKELEVEYS) * 256)
+    }
   }
 
   def writeKkHakijatRaportti(
@@ -1413,6 +1450,7 @@ object ExcelWriter {
       )
     }
 
+    val headingRowIndex = currentRowIndex
     currentRowIndex = createHeadingRowWithValintatapajonotAndYoArvosanat(
       sheet,
       translations,
@@ -1436,10 +1474,14 @@ object ExcelWriter {
       allSortedYoKokeet = allYoKokeet
     )
 
-    // Asetetaan lopuksi kolumnien leveys automaattisesti leveimmän arvon mukaan
-    headingFieldNames.zipWithIndex.foreach { case (title, index) =>
-      sheet.autoSizeColumn(index)
-    }
+    // Kiinteät sarakeleveydet
+    setKkHakijatColumnWidths(
+      sheet = sheet,
+      headingRowIndex = headingRowIndex,
+      headingFieldNames = headingFieldNames,
+      valintatapajonojenLkm = distinctSortedValintatapajonotInQueryResult.length,
+      yoKokeidenLkm = if (naytaArvosanat) allYoKokeet.length else 0
+    )
 
     // yo-kokeiden selitteet jos yo-arvosanat näkyvissä
     if (naytaArvosanat) {
