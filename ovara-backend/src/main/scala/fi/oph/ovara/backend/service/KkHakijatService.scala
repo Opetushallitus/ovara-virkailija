@@ -4,7 +4,7 @@ import fi.oph.ovara.backend.domain.{KkHakija, Koodi}
 import fi.oph.ovara.backend.raportointi.dto.{buildKkHakijatParamsForExcel, ValidatedKkHakijatParams}
 import fi.oph.ovara.backend.repository.{CommonRepository, KkHakijatRepository, ReadOnlyDatabase}
 import fi.oph.ovara.backend.utils.{AuthoritiesUtil, CommonExcelParams, ExcelWriter}
-import org.apache.poi.xssf.usermodel.XSSFWorkbook
+import org.apache.poi.ss.usermodel.Workbook
 import org.slf4j.{Logger, LoggerFactory}
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.stereotype.{Component, Service}
@@ -39,7 +39,7 @@ class KkHakijatService(
     naytaYoArvosanat: Boolean,
     naytaHetu: Boolean,
     naytaPostiosoite: Boolean
-  ): Either[String, XSSFWorkbook] = {
+  ): Either[String, Workbook] = {
     val user          = userService.getEnrichedUserDetails
     val asiointikieli = user.asiointikieli.getOrElse("fi")
 

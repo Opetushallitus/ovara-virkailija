@@ -3,7 +3,7 @@ package fi.oph.ovara.backend.utils
 import fi.oph.ovara.backend.domain.{Koodi, *}
 import fi.oph.ovara.backend.raportointi.dto.KkPaatettavatOpiskeluoikeudetParams
 import fi.oph.ovara.backend.utils.Constants.*
-import org.apache.poi.ss.usermodel.HorizontalAlignment
+import org.apache.poi.ss.usermodel.{HorizontalAlignment, Sheet}
 import org.apache.poi.xssf.usermodel.{XSSFCellStyle, XSSFSheet, XSSFWorkbook}
 import org.scalatest.flatspec.AnyFlatSpec
 
@@ -108,7 +108,7 @@ class ExcelWriterSpec extends AnyFlatSpec {
     "raporttilista.kk-paatettavat-opiskeluoikeudet"        -> "Korkeakoulujen päätettävät opiskeluoikeudet"
   )
 
-  def checkAloituspaikatRowValidity(sheet: XSSFSheet, rowNumber: Int, expected: Int): Unit = {
+  def checkAloituspaikatRowValidity(sheet: Sheet, rowNumber: Int, expected: Int): Unit = {
     for (i <- 1 until 5) {
       assert(sheet.getRow(rowNumber).getCell(i) == null)
     }
@@ -3433,14 +3433,14 @@ class ExcelWriterSpec extends AnyFlatSpec {
     Koodi("M", Map(En -> "Matematiikan koe", Fi -> "Matematiikan koe", Sv -> "Matematikprovet"))
   )
 
-  def validateHeaders(sheet: XSSFSheet, rowIndex: Int = 0, expectedHeaders: List[String]): Unit = {
+  def validateHeaders(sheet: Sheet, rowIndex: Int = 0, expectedHeaders: List[String]): Unit = {
     val headerRow = sheet.getRow(rowIndex)
     expectedHeaders.zipWithIndex.foreach { case (expectedHeader, index) =>
       assert(headerRow.getCell(index).getStringCellValue == expectedHeader, s"Header at index $index does not match")
     }
   }
 
-  def validateRow(sheet: XSSFSheet, rowIndex: Int, expectedValues: List[Any]): Unit = {
+  def validateRow(sheet: Sheet, rowIndex: Int, expectedValues: List[Any]): Unit = {
     val row = sheet.getRow(rowIndex)
     expectedValues.zipWithIndex.foreach { case (expectedValue, index) =>
       val cell = row.getCell(index)
@@ -4279,6 +4279,53 @@ class ExcelWriterSpec extends AnyFlatSpec {
 
     assert(wb.getSheetAt(1).getPhysicalNumberOfRows == 6)
     assert(wb.getSheetAt(1).getRow(6) == null)
+  }
+
+  it should "stream a large kk-hakijat report to a valid excel file" in {
+    // Yli striimausikkunan (100 riviä) verran rivejä, jotta osa riveistä kirjoitetaan väliaikaistiedostoon
+    val rivienLkm       = 250
+    val kkHakijatResult = (0 until rivienLkm).map { i =>
+      kkHakijaLehtoWithValintatapajonot.copy(hakijanSukunimi = s"Sukunimi$i")
+    }
+
+    val wb =
+      ExcelWriter.writeKkHakijatRaportti(
+        hakijoidenHakutoiveet = kkHakijatResult,
+        maybeNaytaYoArvosanat = Some(true),
+        maybeNaytaHetu = Some(false),
+        maybeNaytaPostiosoite = Some(false),
+        yokokeet = yokokeet,
+        CommonExcelParams(
+          asiointikieli = userLng,
+          translations = translations,
+          parametrit = hakijatParams,
+          LocalDateTime.now()
+        )
+      )
+
+    val bytes = new java.io.ByteArrayOutputStream()
+    try {
+      wb.write(bytes)
+    } finally {
+      wb.close()
+    }
+
+    val luettu = new XSSFWorkbook(new java.io.ByteArrayInputStream(bytes.toByteArray))
+    try {
+      assert(luettu.getNumberOfSheets == 3)
+      val sheet = luettu.getSheetAt(0)
+      // valintatapajonojen otsikkorivi + otsikkorivi + hakijarivit
+      assert(sheet.getPhysicalNumberOfRows == rivienLkm + 2)
+      assert(sheet.getRow(1).getCell(0).getStringCellValue == "Sukunimi SV")
+      assert(sheet.getRow(1).getCell(0).getCellStyle.getWrapText)
+      assert(sheet.getRow(2).getCell(0).getStringCellValue == "Sukunimi0")
+      assert(sheet.getRow(rivienLkm + 1).getCell(0).getStringCellValue == s"Sukunimi${rivienLkm - 1}")
+      assert(sheet.getColumnWidth(0) == 20 * 256)
+      assert(luettu.getSheetAt(1).getPhysicalNumberOfRows == 6)
+      assert(luettu.getSheetAt(1).getColumnWidth(1) > luettu.getSheetAt(1).getDefaultColumnWidth * 256)
+    } finally {
+      luettu.close()
+    }
   }
 
   it should "create hakuparametrit sheet after yokokeet sheet" in {
