@@ -260,6 +260,13 @@ trait ExternalToisenAsteenHakijatTestUtils {
     )
   }
 
+  /** Hakukohde ilman järjestyspaikkaa, esim. julkaisematon kouta-hakukohde. */
+  def poistaJarjestyspaikka(hakukohdeOid: String): Unit =
+    db.run(
+      sqlu"""UPDATE gen.gen_hakukohde SET jarjestyspaikka_oid = NULL WHERE hakukohde_oid = $hakukohdeOid""",
+      "Remove test hakukohde jarjestyspaikka"
+    )
+
   def insertHakemusToinenAsteYhteishaku(
     hakemusOid: String = HAKEMUS_OID,
     huoltaja1Etunimi: Option[String] = Some(HUOLTAJA1.etunimi),

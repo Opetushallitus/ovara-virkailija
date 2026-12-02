@@ -17,6 +17,8 @@ object ExternalKKHakijatTestData {
   // Ylemmän tason organisaatio jota ei koskaan aseteta hakukohteen järjestyspaikaksi:
   // osuu hakijoihin vain jos hierarkialaajennus toimii.
   val KOULUTUSTOIMIJA_OID = "1.2.246.562.10.00000000000000000588"
+  // Järjestyspaikka, joka eroaa hakukohteen organisaatiosta (ORGANISAATIO_OID).
+  val JARJESTYSPAIKKA_OID = "1.2.246.562.10.00000000000000000589"
   // Hakukohderyhmien oidit ovat 1.2.246.562.28 -alkuisia. Ryhmätiedot ovat vain
   // pub-skeemassa, jota näiden testien testikanta ei sisällä, joten laajennus stubataan.
   val HAKUKOHDERYHMA_OID   = "1.2.246.562.28.00000000000000000012"
@@ -33,7 +35,7 @@ object ExternalKKHakijatTestData {
   val AIDINKIELI     = "FI"
 
   val SYNTYMAAIKA     = java.time.LocalDate.parse("2005-04-15")
-  val SYNTYMAAIKA_STR = "2005-04-15"
+  val SYNTYMAAIKA_STR = "15.04.2005"
 
   val KOULUTUKSEN_ALKAMISVUOSI    = 2026
   val VUOSI                       = 2026
@@ -54,8 +56,8 @@ object ExternalKKHakijatTestData {
 
   val JATETTY      = OffsetDateTime.parse("2025-09-01T10:00:30+03:00")
   val MUOKATTU     = OffsetDateTime.parse("2025-09-13T14:52:14+03:00")
-  val JATETTY_STR  = "2025-09-01T10:00:30+03:00"
-  val MUOKATTU_STR = "2025-09-13T14:52:14+03:00"
+  val JATETTY_STR  = "2025-09-01T10:00:30"
+  val MUOKATTU_STR = "2025-09-13T14:52:14"
 
   // gen_hakemus_kasittelymerkinnat.requirement
   val ELIGIBILITY_REQUIREMENT = "eligibility-state"
