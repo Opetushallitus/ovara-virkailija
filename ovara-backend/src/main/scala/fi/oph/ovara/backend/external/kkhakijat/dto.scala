@@ -190,7 +190,11 @@ case class KKHakemusResponse(
   @BeanProperty hakemusJattoAikaleima: String,
   @(Schema @field)(requiredMode = RequiredMode.NOT_REQUIRED)
   @BeanProperty valinnanAikaleima: String,
-  @(Schema @field)(requiredMode = RequiredMode.REQUIRED)
+  @(Schema @field)(
+    requiredMode = RequiredMode.REQUIRED,
+    description = "Hakukohteen järjestyspaikan (tarjoajan) organisaatio-oid. Tyhjä, jos hakukohteella ei ole " +
+      "järjestyspaikkaa."
+  )
   @BeanProperty organisaatio: String,
   @(Schema @field)(requiredMode = RequiredMode.REQUIRED)
   @BeanProperty hakukohde: String,
