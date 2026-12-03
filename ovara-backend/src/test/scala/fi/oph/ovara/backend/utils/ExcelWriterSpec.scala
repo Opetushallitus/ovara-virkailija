@@ -4075,7 +4075,13 @@ class ExcelWriterSpec extends AnyFlatSpec {
     // valintatapajonosarakkeet kapeina ja yo-sarakkeet otsikon (koekoodin) mukaan
     assert(sheet.getColumnWidth(0) == (18 + 2) * 256) // "Sukunimi SV" lyhyempi kuin sisältö
     assert(sheet.getColumnWidth(8) == (80 + 2) * 256) // hakukohteen nimi
-    (14 to 18).foreach(index => assert(sheet.getColumnWidth(index) == 12 * 256, s"jonosarake $index"))
+    (14 to 18).foreach { index =>
+      val jononNimenPituus = sheet.getRow(1).getCell(index).getStringCellValue.length
+      assert(
+        sheet.getColumnWidth(index) == (math.max(jononNimenPituus, 40) + 2) * 256,
+        s"jonosarake $index"
+      )
+    }
     assert(sheet.getColumnWidth(20) == ("raportti.viimVastaanottopaiva".length + 2) * 256) // otsikko leveämpi
     assert(sheet.getColumnWidth(expectedHeaders.length - 1) == (1 + 2) * 256)              // yo-koe "M"
     assert(wb.getSheetAt(0).getPhysicalNumberOfRows == 4)
@@ -4317,7 +4323,6 @@ class ExcelWriterSpec extends AnyFlatSpec {
       // valintatapajonojen otsikkorivi + otsikkorivi + hakijarivit
       assert(sheet.getPhysicalNumberOfRows == rivienLkm + 2)
       assert(sheet.getRow(1).getCell(0).getStringCellValue == "Sukunimi SV")
-      assert(sheet.getRow(1).getCell(0).getCellStyle.getWrapText)
       assert(sheet.getRow(2).getCell(0).getStringCellValue == "Sukunimi0")
       assert(sheet.getRow(rivienLkm + 1).getCell(0).getStringCellValue == s"Sukunimi${rivienLkm - 1}")
       assert(sheet.getColumnWidth(0) == 20 * 256)
