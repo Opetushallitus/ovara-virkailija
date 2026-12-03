@@ -2,13 +2,13 @@ package fi.oph.ovara.backend.utils
 
 import fi.oph.ovara.backend.domain.{En, Fi, Hakuaika, Kieli, Kielistetty, Sv, Valintatapajono}
 import fi.oph.ovara.backend.utils.Constants.DATE_FORMATTER_FOR_EXCEL
-import org.apache.poi.xssf.usermodel.{XSSFCell, XSSFCellStyle, XSSFRow}
+import org.apache.poi.ss.usermodel.{Cell, CellStyle, Row}
 
 import java.time.LocalDate
 import scala.util.matching.Regex
 
 object ExcelWriterUtils {
-  def createCell(row: XSSFRow, cellStyle: XSSFCellStyle, cellIndex: Int): XSSFCell = {
+  def createCell(row: Row, cellStyle: CellStyle, cellIndex: Int): Cell = {
     val cell = row.createCell(cellIndex)
     cell.setCellStyle(cellStyle)
     cell
@@ -31,20 +31,20 @@ object ExcelWriterUtils {
     }
   }
 
-  def writeStrToCell(row: XSSFRow, cellStyle: XSSFCellStyle, cellIndex: Int, str: String): Int = {
+  def writeStrToCell(row: Row, cellStyle: CellStyle, cellIndex: Int, str: String): Int = {
     val cell = createCell(row, cellStyle, cellIndex)
     cell.setCellValue(str)
     cellIndex + 1
   }
 
-  def writeStrListToCell(row: XSSFRow, cellStyle: XSSFCellStyle, cellIndex: Int, list: List[String]): Int = {
+  def writeStrListToCell(row: Row, cellStyle: CellStyle, cellIndex: Int, list: List[String]): Int = {
     val cell = createCell(row, cellStyle, cellIndex)
     val str  = list.mkString(", ")
     cell.setCellValue(str)
     cellIndex + 1
   }
 
-  def writeOptionStrToCell(row: XSSFRow, cellStyle: XSSFCellStyle, cellIndex: Int, maybeStr: Option[String]): Int = {
+  def writeOptionStrToCell(row: Row, cellStyle: CellStyle, cellIndex: Int, maybeStr: Option[String]): Int = {
     val cell  = createCell(row, cellStyle, cellIndex)
     val value = maybeStr match {
       case Some(str) => str
@@ -55,8 +55,8 @@ object ExcelWriterUtils {
   }
 
   def writeOptionTranslationToCell(
-    row: XSSFRow,
-    cellStyle: XSSFCellStyle,
+    row: Row,
+    cellStyle: CellStyle,
     cellIndex: Int,
     maybeStr: Option[String],
     translations: Map[String, String]
@@ -72,8 +72,8 @@ object ExcelWriterUtils {
   }
 
   def writeOptionLocalDateToCell(
-    row: XSSFRow,
-    cellStyle: XSSFCellStyle,
+    row: Row,
+    cellStyle: CellStyle,
     cellIndex: Int,
     localDate: Option[LocalDate]
   ): Int = {
@@ -87,8 +87,8 @@ object ExcelWriterUtils {
   }
 
   def writeKielistettyToCell(
-    row: XSSFRow,
-    cellStyle: XSSFCellStyle,
+    row: Row,
+    cellStyle: CellStyle,
     cellIndex: Int,
     kielistetty: Kielistetty,
     asiointikieli: String
@@ -100,8 +100,8 @@ object ExcelWriterUtils {
   }
 
   def writeKielistettyListToCell(
-    row: XSSFRow,
-    cellStyle: XSSFCellStyle,
+    row: Row,
+    cellStyle: CellStyle,
     cellIndex: Int,
     kielistettyList: List[Kielistetty],
     asiointikieli: String
@@ -117,8 +117,8 @@ object ExcelWriterUtils {
   }
 
   def writeKoulutuksenAlkamisaikaToCell(
-    row: XSSFRow,
-    cellStyle: XSSFCellStyle,
+    row: Row,
+    cellStyle: CellStyle,
     cellIndex: Int,
     alkamisaika: Kielistetty | Option[LocalDate],
     asiointikieli: String
@@ -135,13 +135,13 @@ object ExcelWriterUtils {
     }
   }
 
-  def writeIntToCell(row: XSSFRow, cellStyle: XSSFCellStyle, cellIndex: Int, int: Int): Int = {
+  def writeIntToCell(row: Row, cellStyle: CellStyle, cellIndex: Int, int: Int): Int = {
     val cell = createCell(row, cellStyle, cellIndex)
     cell.setCellValue(int)
     cellIndex + 1
   }
 
-  def writeOptionIntToCell(row: XSSFRow, cellStyle: XSSFCellStyle, cellIndex: Int, maybeInt: Option[Int]): Int = {
+  def writeOptionIntToCell(row: Row, cellStyle: CellStyle, cellIndex: Int, maybeInt: Option[Int]): Int = {
     val cell = createCell(row, cellStyle, cellIndex)
     maybeInt match {
       case Some(int) => cell.setCellValue(int)
@@ -151,8 +151,8 @@ object ExcelWriterUtils {
   }
 
   def writeOptionBooleanToCell(
-    row: XSSFRow,
-    cellStyle: XSSFCellStyle,
+    row: Row,
+    cellStyle: CellStyle,
     cellIndex: Int,
     maybeBoolean: Option[Boolean],
     translations: Map[String, String]
@@ -169,8 +169,8 @@ object ExcelWriterUtils {
   }
 
   def writeOptionHarkinnanvaraisuusToCell(
-    row: XSSFRow,
-    cellStyle: XSSFCellStyle,
+    row: Row,
+    cellStyle: CellStyle,
     cellIndex: Int,
     maybeStr: Option[String],
     translations: Map[String, String]
@@ -201,8 +201,8 @@ object ExcelWriterUtils {
   }
 
   def writeOptionTilaToCell(
-    row: XSSFRow,
-    cellStyle: XSSFCellStyle,
+    row: Row,
+    cellStyle: CellStyle,
     cellIndex: Int,
     maybeTila: Option[String],
     translations: Map[String, String]
@@ -231,8 +231,8 @@ object ExcelWriterUtils {
   }
 
   def writeOptionKoodiToCell(
-    row: XSSFRow,
-    cellStyle: XSSFCellStyle,
+    row: Row,
+    cellStyle: CellStyle,
     cellIndex: Int,
     maybeKoodi: Option[String]
   ): Int = {
@@ -253,8 +253,8 @@ object ExcelWriterUtils {
   }
 
   def writeOptionHakuaikaToCell(
-    row: XSSFRow,
-    cellStyle: XSSFCellStyle,
+    row: Row,
+    cellStyle: CellStyle,
     cellIndex: Int,
     maybeHakuaika: Option[Hakuaika]
   ): Int = {
@@ -272,8 +272,8 @@ object ExcelWriterUtils {
   }
 
   def writeTutkinnonTasoToCell(
-    row: XSSFRow,
-    cellStyle: XSSFCellStyle,
+    row: Row,
+    cellStyle: CellStyle,
     cellIndex: Int,
     tutkinnonTaso: Option[Int],
     translations: Map[String, String]
@@ -305,26 +305,20 @@ object ExcelWriterUtils {
   def createHakutoiveenArvosanatWritableValues(
     arvosanat: Map[String, String],
     allSortedArvosanaNames: Seq[String]
-  ): Seq[String] = {
-    allSortedArvosanaNames.map(arvosanaName =>
-      arvosanat.get(arvosanaName) match {
-        case Some(foundArvosana) => foundArvosana
-        case None                => "-"
-      }
-    )
+  ): Seq[Option[String]] = {
+    allSortedArvosanaNames.map(arvosanaName => arvosanat.get(arvosanaName))
   }
 
   def createHakutoiveenValintatapajonoWritableValues(
     hakukohteenValintatapajonot: Map[String, Seq[Valintatapajono]],
     allSortedValintatapajonot: Seq[Valintatapajono],
     translations: Map[String, String]
-  ): Seq[Kielistetty] = {
-    allSortedValintatapajonot.map(valintatapajono => {
-      hakukohteenValintatapajonot.get(valintatapajono.valintatapajonoOid) match {
-        case Some(foundValintatapajono) => createValintatapajonoCellValue(foundValintatapajono.head, translations)
-        case None                       => Map()
-      }
-    })
+  ): Seq[Option[Kielistetty]] = {
+    allSortedValintatapajonot.map(valintatapajono =>
+      hakukohteenValintatapajonot
+        .get(valintatapajono.valintatapajonoOid)
+        .map(foundValintatapajono => createValintatapajonoCellValue(foundValintatapajono.head, translations))
+    )
   }
 
   def createValintatapajonoCellValue(

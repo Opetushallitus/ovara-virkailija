@@ -3,7 +3,7 @@ package fi.oph.ovara.backend.utils
 import fi.oph.ovara.backend.domain.{Koodi, *}
 import fi.oph.ovara.backend.raportointi.dto.KkPaatettavatOpiskeluoikeudetParams
 import fi.oph.ovara.backend.utils.Constants.*
-import org.apache.poi.ss.usermodel.HorizontalAlignment
+import org.apache.poi.ss.usermodel.{HorizontalAlignment, Sheet}
 import org.apache.poi.xssf.usermodel.{XSSFCellStyle, XSSFSheet, XSSFWorkbook}
 import org.scalatest.flatspec.AnyFlatSpec
 
@@ -108,7 +108,7 @@ class ExcelWriterSpec extends AnyFlatSpec {
     "raporttilista.kk-paatettavat-opiskeluoikeudet"        -> "Korkeakoulujen päätettävät opiskeluoikeudet"
   )
 
-  def checkAloituspaikatRowValidity(sheet: XSSFSheet, rowNumber: Int, expected: Int): Unit = {
+  def checkAloituspaikatRowValidity(sheet: Sheet, rowNumber: Int, expected: Int): Unit = {
     for (i <- 1 until 5) {
       assert(sheet.getRow(rowNumber).getCell(i) == null)
     }
@@ -3433,14 +3433,14 @@ class ExcelWriterSpec extends AnyFlatSpec {
     Koodi("M", Map(En -> "Matematiikan koe", Fi -> "Matematiikan koe", Sv -> "Matematikprovet"))
   )
 
-  def validateHeaders(sheet: XSSFSheet, rowIndex: Int = 0, expectedHeaders: List[String]): Unit = {
+  def validateHeaders(sheet: Sheet, rowIndex: Int = 0, expectedHeaders: List[String]): Unit = {
     val headerRow = sheet.getRow(rowIndex)
     expectedHeaders.zipWithIndex.foreach { case (expectedHeader, index) =>
       assert(headerRow.getCell(index).getStringCellValue == expectedHeader, s"Header at index $index does not match")
     }
   }
 
-  def validateRow(sheet: XSSFSheet, rowIndex: Int, expectedValues: List[Any]): Unit = {
+  def validateRow(sheet: Sheet, rowIndex: Int, expectedValues: List[Any]): Unit = {
     val row = sheet.getRow(rowIndex)
     expectedValues.zipWithIndex.foreach { case (expectedValue, index) =>
       val cell = row.getCell(index)
@@ -3557,7 +3557,7 @@ class ExcelWriterSpec extends AnyFlatSpec {
         "E",
         "M",
         "C",
-        "-",
+        null,
         "E"
       ),
       List(
@@ -3592,10 +3592,10 @@ class ExcelWriterSpec extends AnyFlatSpec {
         "Finland",
         "-",
         "hakija-33919611@oph.fi",
-        "-",
-        "-",
+        null,
+        null,
         "M",
-        "-",
+        null,
         "M"
       )
     )
@@ -3713,7 +3713,7 @@ class ExcelWriterSpec extends AnyFlatSpec {
         "E",
         "M",
         "C",
-        "-",
+        null,
         "E"
       ),
       List(
@@ -3744,10 +3744,10 @@ class ExcelWriterSpec extends AnyFlatSpec {
         "Finland",
         "050 64293345",
         "-",
-        "-",
-        "-",
+        null,
+        null,
         "M",
-        "-",
+        null,
         "M"
       )
     )
@@ -3881,7 +3881,7 @@ class ExcelWriterSpec extends AnyFlatSpec {
         "E",
         "M",
         "C",
-        "-",
+        null,
         "E"
       )
     )
@@ -3979,13 +3979,13 @@ class ExcelWriterSpec extends AnyFlatSpec {
         "Ja",
         "-",
         // Koevalintajono kaikille hakijoille
-        "-",
+        null,
         // Todistusvalinta (YO)
         "Hyvaksytty SV",
         // Todistusvalintajono ensikertalaisille hakijoille
         "Hylatty SV, Du har inget vitsord i kemi, eller ditt vitsord i kemi är inte tillräckligt högt 2.",
         // Todistusvalintajono ensikertalaisille hakijoille
-        "-",
+        null,
         // Todistusvalintajono kaikille hakijoille
         "Hylatty SV, Du har inget vitsord i kemi, eller ditt vitsord i kemi är inte tillräckligt högt 1.",
         "raportti.perunut",
@@ -4007,7 +4007,7 @@ class ExcelWriterSpec extends AnyFlatSpec {
         "E",
         "M",
         "C",
-        "-",
+        null,
         "E"
       ),
       List(
@@ -4028,9 +4028,9 @@ class ExcelWriterSpec extends AnyFlatSpec {
         // Koevalintajono kaikille hakijoille
         "Hylatty SV, Et osallistunut valintakokeeseen SV",
         // Todistusvalinta (YO)
-        "-",
+        null,
         // Todistusvalintajono ensikertalaisille hakijoille - 1707384681516-2842344525807969324
-        "-",
+        null,
         // Todistusvalintajono ensikertalaisille hakijoille - 1704199256878262657431481297336
         "Hylatty SV, Du är inte en förstagångssökande.",
         // Todistusvalintajono kaikille hakijoille
@@ -4051,10 +4051,10 @@ class ExcelWriterSpec extends AnyFlatSpec {
         "Finland",
         "050 64293345",
         "hakija-33919611@oph.fi",
-        "-",
-        "-",
+        null,
+        null,
         "M",
-        "-",
+        null,
         "M"
       )
     )
@@ -4071,6 +4071,19 @@ class ExcelWriterSpec extends AnyFlatSpec {
       validateRow(sheet, rowIndex + 1, expectedRow)
     }
 
+    // Kiinteät sarakeleveydet (1/256 merkin yksiköissä): max(otsikko, sisältö) + 2,
+    // valintatapajonosarakkeet kapeina ja yo-sarakkeet otsikon (koekoodin) mukaan
+    assert(sheet.getColumnWidth(0) == (18 + 2) * 256) // "Sukunimi SV" lyhyempi kuin sisältö
+    assert(sheet.getColumnWidth(8) == (80 + 2) * 256) // hakukohteen nimi
+    (14 to 18).foreach { index =>
+      val jononNimenPituus = sheet.getRow(1).getCell(index).getStringCellValue.length
+      assert(
+        sheet.getColumnWidth(index) == (math.max(jononNimenPituus, 40) + 2) * 256,
+        s"jonosarake $index"
+      )
+    }
+    assert(sheet.getColumnWidth(20) == ("raportti.viimVastaanottopaiva".length + 2) * 256) // otsikko leveämpi
+    assert(sheet.getColumnWidth(expectedHeaders.length - 1) == (1 + 2) * 256)              // yo-koe "M"
     assert(wb.getSheetAt(0).getPhysicalNumberOfRows == 4)
     assert(wb.getSheetAt(0).getRow(4) == null)
   }
@@ -4150,13 +4163,13 @@ class ExcelWriterSpec extends AnyFlatSpec {
         "Ja",
         "-",
         // Koevalintajono kaikille hakijoille
-        "-",
+        null,
         // Todistusvalinta (YO)
         "Hyvaksytty SV",
         // Todistusvalintajono ensikertalaisille hakijoille
         "Hylatty SV, Du har inget vitsord i kemi, eller ditt vitsord i kemi är inte tillräckligt högt 2.",
         // Todistusvalintajono ensikertalaisille hakijoille
-        "-",
+        null,
         // Todistusvalintajono kaikille hakijoille
         "Hylatty SV, Du har inget vitsord i kemi, eller ditt vitsord i kemi är inte tillräckligt högt 1.",
         "raportti.perunut",
@@ -4175,7 +4188,7 @@ class ExcelWriterSpec extends AnyFlatSpec {
         "E",
         "M",
         "C",
-        "-",
+        null,
         "E"
       ),
       List(
@@ -4196,9 +4209,9 @@ class ExcelWriterSpec extends AnyFlatSpec {
         // Koevalintajono kaikille hakijoille
         "Hylatty SV, Et osallistunut valintakokeeseen SV",
         // Todistusvalinta (YO)
-        "-",
+        null,
         // Todistusvalintajono ensikertalaisille hakijoille - 1707384681516-2842344525807969324
-        "-",
+        null,
         // Todistusvalintajono ensikertalaisille hakijoille - 1704199256878262657431481297336
         "Hylatty SV, Du är inte en förstagångssökande.",
         // Todistusvalintajono kaikille hakijoille
@@ -4216,10 +4229,10 @@ class ExcelWriterSpec extends AnyFlatSpec {
         "Finland",
         "050 64293345",
         "hakija-33919611@oph.fi",
-        "-",
-        "-",
+        null,
+        null,
         "M",
-        "-",
+        null,
         "M"
       )
     )
@@ -4272,6 +4285,52 @@ class ExcelWriterSpec extends AnyFlatSpec {
 
     assert(wb.getSheetAt(1).getPhysicalNumberOfRows == 6)
     assert(wb.getSheetAt(1).getRow(6) == null)
+  }
+
+  it should "stream a large kk-hakijat report to a valid excel file" in {
+    // Yli striimausikkunan (100 riviä) verran rivejä, jotta osa riveistä kirjoitetaan väliaikaistiedostoon
+    val rivienLkm       = 250
+    val kkHakijatResult = (0 until rivienLkm).map { i =>
+      kkHakijaLehtoWithValintatapajonot.copy(hakijanSukunimi = s"Sukunimi$i")
+    }
+
+    val wb =
+      ExcelWriter.writeKkHakijatRaportti(
+        hakijoidenHakutoiveet = kkHakijatResult,
+        maybeNaytaYoArvosanat = Some(true),
+        maybeNaytaHetu = Some(false),
+        maybeNaytaPostiosoite = Some(false),
+        yokokeet = yokokeet,
+        CommonExcelParams(
+          asiointikieli = userLng,
+          translations = translations,
+          parametrit = hakijatParams,
+          LocalDateTime.now()
+        )
+      )
+
+    val bytes = new java.io.ByteArrayOutputStream()
+    try {
+      wb.write(bytes)
+    } finally {
+      wb.close()
+    }
+
+    val luettu = new XSSFWorkbook(new java.io.ByteArrayInputStream(bytes.toByteArray))
+    try {
+      assert(luettu.getNumberOfSheets == 3)
+      val sheet = luettu.getSheetAt(0)
+      // valintatapajonojen otsikkorivi + otsikkorivi + hakijarivit
+      assert(sheet.getPhysicalNumberOfRows == rivienLkm + 2)
+      assert(sheet.getRow(1).getCell(0).getStringCellValue == "Sukunimi SV")
+      assert(sheet.getRow(2).getCell(0).getStringCellValue == "Sukunimi0")
+      assert(sheet.getRow(rivienLkm + 1).getCell(0).getStringCellValue == s"Sukunimi${rivienLkm - 1}")
+      assert(sheet.getColumnWidth(0) == 20 * 256)
+      assert(luettu.getSheetAt(1).getPhysicalNumberOfRows == 6)
+      assert(luettu.getSheetAt(1).getColumnWidth(1) > luettu.getSheetAt(1).getDefaultColumnWidth * 256)
+    } finally {
+      luettu.close()
+    }
   }
 
   it should "create hakuparametrit sheet after yokokeet sheet" in {
@@ -4442,7 +4501,7 @@ class ExcelWriterSpec extends AnyFlatSpec {
     assert(wb.getSheetAt(0).getRow(2).getCell(14).getStringCellValue == "-")
     // Valintatapajonosarakkeet alkaa
     // Koevalintajono kaikille hakijoille
-    assert(wb.getSheetAt(0).getRow(2).getCell(15).getStringCellValue == "-")
+    assert(wb.getSheetAt(0).getRow(2).getCell(15) == null)
     // Todistusvalinta (YO)
     assert(wb.getSheetAt(0).getRow(2).getCell(16).getStringCellValue == "Hyvaksytty SV")
     // Todistusvalintajono ensikertalaisille hakijoille
@@ -4453,9 +4512,7 @@ class ExcelWriterSpec extends AnyFlatSpec {
         .getStringCellValue == "Hylatty SV, Du har inget vitsord i kemi, eller ditt vitsord i kemi är inte tillräckligt högt 2."
     )
     // Todistusvalintajono ensikertalaisille hakijoille
-    assert(
-      wb.getSheetAt(0).getRow(2).getCell(18).getStringCellValue == "-"
-    )
+    assert(wb.getSheetAt(0).getRow(2).getCell(18) == null)
     // Todistusvalintajono kaikille hakijoille
     assert(
       wb.getSheetAt(0)
@@ -4503,9 +4560,9 @@ class ExcelWriterSpec extends AnyFlatSpec {
       wb.getSheetAt(0).getRow(3).getCell(15).getStringCellValue == "Hylatty SV, Et osallistunut valintakokeeseen SV"
     )
     // Todistusvalinta (YO)
-    assert(wb.getSheetAt(0).getRow(3).getCell(16).getStringCellValue == "-")
+    assert(wb.getSheetAt(0).getRow(3).getCell(16) == null)
     // Todistusvalintajono ensikertalaisille hakijoille - 1707384681516-2842344525807969324
-    assert(wb.getSheetAt(0).getRow(3).getCell(17).getStringCellValue == "-")
+    assert(wb.getSheetAt(0).getRow(3).getCell(17) == null)
     // Todistusvalintajono ensikertalaisille hakijoille - 1704199256878262657431481297336
     assert(wb.getSheetAt(0).getRow(3).getCell(18).getStringCellValue == "Hylatty SV, Du är inte en förstagångssökande.")
     // Todistusvalintajono kaikille hakijoille
@@ -4752,7 +4809,7 @@ class ExcelWriterSpec extends AnyFlatSpec {
         "E",
         "M",
         "C",
-        "-",
+        null,
         "E"
       )
     )

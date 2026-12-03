@@ -5,7 +5,7 @@ import fi.oph.ovara.backend.opiskelijavalintatieto.ValidationError
 import fi.oph.ovara.backend.service.UserService
 import fi.oph.ovara.backend.utils.Constants.OPH_PAAKAYTTAJA_AUTHORITY
 import jakarta.servlet.http.{HttpServletRequest, HttpServletResponse}
-import org.apache.poi.xssf.usermodel.XSSFWorkbook
+import org.apache.poi.ss.usermodel.Workbook
 import org.slf4j.LoggerFactory
 import org.springframework.http.{HttpHeaders, HttpStatus}
 import org.springframework.web.bind.annotation.{ExceptionHandler, ResponseStatus}
@@ -85,7 +85,7 @@ trait ControllerUtils(auditLog: AuditLog) {
     auditOperation: AuditOperation,
     mapper: ObjectMapper,
     auditLog: AuditLog
-  )(block: => Either[String, XSSFWorkbook]): Unit = {
+  )(block: => Either[String, Workbook]): Unit = {
     if (validationErrors.nonEmpty) {
       LOG.warn(s"Excel parameter validation failed: ${validationErrors.mkString(", ")}")
       response.setStatus(HttpServletResponse.SC_BAD_REQUEST)
@@ -112,9 +112,12 @@ trait ControllerUtils(auditLog: AuditLog) {
               s"attachment; filename=$id-$dateTimeStr.xlsx"
             )
             response.setHeader(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "Content-Disposition")
-            wb.write(out)
-            out.close()
-            wb.close()
+            try {
+              wb.write(out)
+              out.close()
+            } finally {
+              wb.close()
+            }
 
           case Left(errorKey) =>
             LOG.error(s"Excel report generation failed ($id): $errorKey")

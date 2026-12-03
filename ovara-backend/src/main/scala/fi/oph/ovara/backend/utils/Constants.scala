@@ -99,4 +99,45 @@ object Constants {
     DateTimeFormatter.ofPattern("MMM. d, yyyy 'at' HH:mm a z").withLocale(Locale.US).withZone(HELSINKI_TIMEZONE)
   val LANGUAGE_FORMATTER_MAP: Map[String, DateTimeFormatter] =
     Map("fi" -> DEFAULT_DATE_TIME_FORMAT, "sv" -> SWEDISH_DATE_TIME_FORMAT, "en" -> ENGLISH_DATE_TIME_FORMAT)
+
+  // Sarakkeen sisällön leveys merkkeinä, mitoitettu niin että suurin osa arvoista mahtuu näkyviin.
+  // Lopullinen leveys on tämän ja otsikon pituudesta suurempi.
+  val KK_HAKIJAT_SISALLON_LEVEYDET: Map[String, Int] = Map(
+    "hakijanSukunimi"        -> 18,
+    "hakijanEtunimi"         -> 22,
+    "turvakielto"            -> 5,
+    "hetu"                   -> 11,
+    "syntymaAika"            -> 10,
+    "kansalaisuudet"         -> 15,
+    "oppijanumero"           -> 26,
+    "hakemusOid"             -> 35,
+    "toimipiste"             -> 50,
+    "hakukohteenNimi"        -> 80,
+    "hakukelpoisuus"         -> 16,
+    "prioriteetti"           -> 3,
+    "valintatieto"           -> 12,
+    "ehdollisestiHyvaksytty" -> 5,
+    "valintatiedonPvm"       -> 10,
+    "vastaanottotieto"       -> 24,
+    "viimVastaanottopaiva"   -> 10,
+    "ensikertalainen"        -> 5,
+    "ilmoittautuminen"       -> 20,
+    "pohjakoulutus"          -> 12,
+    "maksuvelvollisuus"      -> 14,
+    "hakemusmaksunTila"      -> 12,
+    "markkinointilupa"       -> 5,
+    "sahkoinenViestintalupa" -> 5,
+    "lahiosoite"             -> 25,
+    "postinumero"            -> 5,
+    "postitoimipaikka"       -> 15,
+    "kotikunta"              -> 12,
+    "asuinmaa"               -> 10,
+    "puhelinnumero"          -> 14,
+    "sahkoposti"             -> 35
+  )
+  // Valintatapajonon tilan leveys: riittää yleisimmille tiloille (esim. "Hylätty, Et ole ensikertalainen hakija.").
+  // Sarake levennetään jonon nimen mittaiseksi, jos nimi on pidempi.
+  val KK_HAKIJAT_VALINTATAPAJONON_SISALLON_LEVEYS = 40
+  val KK_HAKIJAT_SARAKKEEN_LISATILA               = 2
+  val EXCEL_MAX_SARAKELEVEYS                      = 255
 }
