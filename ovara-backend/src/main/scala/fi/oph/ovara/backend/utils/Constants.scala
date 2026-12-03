@@ -135,8 +135,9 @@ object Constants {
     "puhelinnumero"          -> 14,
     "sahkoposti"             -> 35
   )
-  // Valintatapajonosarakkeet pidetään kapeina: riittää että tilan alku (esim. "Hylätty, ") näkyy
-  val KK_HAKIJAT_VALINTATAPAJONO_LEVEYS = 12
-  val KK_HAKIJAT_SARAKKEEN_LISATILA     = 2
-  val EXCEL_MAX_SARAKELEVEYS            = 255
+  // Valintatapajonon tilan leveys: riittää yleisimmille tiloille (esim. "Hylätty, Et ole ensikertalainen hakija.").
+  // Sarake levennetään jonon nimen mittaiseksi, jos nimi on pidempi.
+  val KK_HAKIJAT_VALINTATAPAJONON_SISALLON_LEVEYS = 40
+  val KK_HAKIJAT_SARAKKEEN_LISATILA               = 2
+  val EXCEL_MAX_SARAKELEVEYS                      = 255
 }

@@ -1385,16 +1385,18 @@ object ExcelWriter {
     val yoKoeStart = headingFieldNames.length - yoKokeidenLkm
 
     headingFieldNames.zipWithIndex.foreach { case (fieldName, index) =>
-      val leveysMerkkeina =
+      // valintatapajonon sarakkeen otsikkona on jonon nimi
+      val otsikonPituus  = Option(headingRow.getCell(index)).map(_.getStringCellValue.length).getOrElse(0)
+      val sisallonLeveys =
         if (valintatapajonoIndeksit.contains(index)) {
-          KK_HAKIJAT_VALINTATAPAJONO_LEVEYS
-        } else {
-          val otsikonPituus = Option(headingRow.getCell(index)).map(_.getStringCellValue.length).getOrElse(0)
+          KK_HAKIJAT_VALINTATAPAJONON_SISALLON_LEVEYS
+        } else if (index >= yoKoeStart) {
           // yo-arvosana on yksi kirjain, joten sarakkeen leveyden määrää otsikko (koekoodi)
-          val sisallonLeveys =
-            if (index >= yoKoeStart) 1 else KK_HAKIJAT_SISALLON_LEVEYDET.getOrElse(fieldName, otsikonPituus)
-          math.max(otsikonPituus, sisallonLeveys) + KK_HAKIJAT_SARAKKEEN_LISATILA
+          1
+        } else {
+          KK_HAKIJAT_SISALLON_LEVEYDET.getOrElse(fieldName, otsikonPituus)
         }
+      val leveysMerkkeina = math.max(otsikonPituus, sisallonLeveys) + KK_HAKIJAT_SARAKKEEN_LISATILA
       sheet.setColumnWidth(index, math.min(leveysMerkkeina, EXCEL_MAX_SARAKELEVEYS) * 256)
     }
   }
@@ -1421,7 +1423,6 @@ object ExcelWriter {
     val bodyTextCellStyle: CellStyle = workbook.createCellStyle()
 
     createHeadingFont(workbook, headingCellStyle)
-    headingCellStyle.setWrapText(true)
     createBodyTextFont(workbook, bodyTextCellStyle)
 
     var currentRowIndex = 0
