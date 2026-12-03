@@ -3604,26 +3604,6 @@ class ExternalKKHakijatControllerTest
   // ---- Ensikertalainen ----
 
   @Test
-  def ensikertalainenTrueWhenSupaTietoTrueRowExists(): Unit = {
-    seedMinimalHakija()
-    insertSupaTieto(avain = "ensikertalainen", arvo = Some("true"))
-
-    get()
-      .andExpect(status.isOk)
-      .andExpect(jsonPath("$.hakijat[0].ensikertalainen").value(true))
-  }
-
-  @Test
-  def ensikertalainenTrueWhenSupaTietoQuotedTrueRowExists(): Unit = {
-    seedMinimalHakija()
-    insertSupaTieto(avain = "ensikertalainen", arvo = Some("\"true\""))
-
-    get()
-      .andExpect(status.isOk)
-      .andExpect(jsonPath("$.hakijat[0].ensikertalainen").value(true))
-  }
-
-  @Test
   def ensikertalainenNullWhenNoRowExists(): Unit = {
     seedMinimalHakija()
 
@@ -3633,60 +3613,8 @@ class ExternalKKHakijatControllerTest
   }
 
   @Test
-  def ensikertalainenFalseWhenArvoIsFalse(): Unit = {
-    seedMinimalHakija()
-    insertSupaTieto(avain = "ensikertalainen", arvo = Some("false"))
-
-    get()
-      .andExpect(status.isOk)
-      .andExpect(jsonPath("$.hakijat[0].ensikertalainen").value(false))
-  }
-
-  @Test
-  def ensikertalainenFalseWhenArvoIsQuotedFalse(): Unit = {
-    seedMinimalHakija()
-    insertSupaTieto(avain = "ensikertalainen", arvo = Some("\"false\""))
-
-    get()
-      .andExpect(status.isOk)
-      .andExpect(jsonPath("$.hakijat[0].ensikertalainen").value(false))
-  }
-
-  @Test
-  def ensikertalainenNullWhenArvoIsUnrecognized(): Unit = {
-    seedMinimalHakija()
-    insertSupaTieto(avain = "ensikertalainen", arvo = Some("maybe"))
-
-    get()
-      .andExpect(status.isOk)
-      .andExpect(jsonPath("$.hakijat[0].ensikertalainen").doesNotExist())
-  }
-
-  @Test
-  def ensikertalainenNullWhenArvoIsNull(): Unit = {
-    seedMinimalHakija()
-    insertSupaTieto(avain = "ensikertalainen", arvo = None)
-
-    get()
-      .andExpect(status.isOk)
-      .andExpect(jsonPath("$.hakijat[0].ensikertalainen").doesNotExist())
-  }
-
-  @Test
-  def ensikertalainenTrueWinsWhenBothTrueAndFalseRowsExist(): Unit = {
-    seedMinimalHakija()
-    insertSupaTieto(avain = "ensikertalainen", arvo = Some("false"))
-    insertSupaTieto(avain = "ensikertalainen", arvo = Some("true"))
-
-    get()
-      .andExpect(status.isOk)
-      .andExpect(jsonPath("$.hakijat[0].ensikertalainen").value(true))
-  }
-
-  @Test
   def excelLeavesEnsikertalainenCellEmptyWhenFalse(): Unit = {
-    seedMinimalHakija()
-    insertSupaTieto(avain = "ensikertalainen", arvo = Some("false"))
+    seedHakijaWithHakutoiveEnsikertalainen(Some(false))
 
     val result   = getExcel().andExpect(status.isOk).andReturn()
     val workbook = new XSSFWorkbook(new ByteArrayInputStream(result.getResponse.getContentAsByteArray))
@@ -3699,16 +3627,6 @@ class ExternalKKHakijatControllerTest
     } finally workbook.close()
   }
 
-  @Test
-  def ensikertalainenIgnoresIrrelevantAvain(): Unit = {
-    seedMinimalHakija()
-    insertSupaTieto(avain = "some_other_key", arvo = Some("true"))
-
-    get()
-      .andExpect(status.isOk)
-      .andExpect(jsonPath("$.hakijat[0].ensikertalainen").doesNotExist())
-  }
-
   /** Hakija, jonka ainoalla hakutoiveella on annettu gen_hakutoive-ensikertalaisuus. */
   private def seedHakijaWithHakutoiveEnsikertalainen(ensikertalainen: Option[Boolean]): Unit = {
     initSchema()
@@ -3719,7 +3637,7 @@ class ExternalKKHakijatControllerTest
 
   @ParameterizedTest
   @ValueSource(booleans = Array(true, false))
-  def ensikertalainenFromHakutoiveWhenNoSupaTieto(ensikertalainen: Boolean): Unit = {
+  def ensikertalainenFromHakutoive(ensikertalainen: Boolean): Unit = {
     db.run(sqlu"""DROP SCHEMA IF EXISTS gen, pub CASCADE""", "reset for parameterized case")
     seedHakijaWithHakutoiveEnsikertalainen(Some(ensikertalainen))
 
@@ -3728,26 +3646,27 @@ class ExternalKKHakijatControllerTest
       .andExpect(jsonPath("$.hakijat[0].ensikertalainen").value(ensikertalainen))
   }
 
+  /** gen_supa_tiedossa on Supan arvo myös vanhoille (Suren) hauille, joten sitä ei käytetä. */
   @ParameterizedTest
   @ValueSource(booleans = Array(true, false))
-  def ensikertalainenSupaTietoWinsOverHakutoive(supaTieto: Boolean): Unit = {
+  def ensikertalainenIgnoresSupaTieto(hakutoive: Boolean): Unit = {
     db.run(sqlu"""DROP SCHEMA IF EXISTS gen, pub CASCADE""", "reset for parameterized case")
-    seedHakijaWithHakutoiveEnsikertalainen(Some(!supaTieto))
-    insertSupaTieto(avain = "ensikertalainen", arvo = Some(supaTieto.toString))
+    seedHakijaWithHakutoiveEnsikertalainen(Some(hakutoive))
+    insertSupaTieto(avain = "ensikertalainen", arvo = Some((!hakutoive).toString))
 
     get()
       .andExpect(status.isOk)
-      .andExpect(jsonPath("$.hakijat[0].ensikertalainen").value(supaTieto))
+      .andExpect(jsonPath("$.hakijat[0].ensikertalainen").value(hakutoive))
   }
 
   @Test
-  def ensikertalainenFromHakutoiveWhenSupaTietoUnrecognized(): Unit = {
-    seedHakijaWithHakutoiveEnsikertalainen(Some(true))
-    insertSupaTieto(avain = "ensikertalainen", arvo = Some("maybe"))
+  def ensikertalainenNullWhenOnlySupaTietoExists(): Unit = {
+    seedMinimalHakija()
+    insertSupaTieto(avain = "ensikertalainen", arvo = Some("true"))
 
     get()
       .andExpect(status.isOk)
-      .andExpect(jsonPath("$.hakijat[0].ensikertalainen").value(true))
+      .andExpect(jsonPath("$.hakijat[0].ensikertalainen").doesNotExist())
   }
 
   @Test
@@ -4046,7 +3965,7 @@ class ExternalKKHakijatControllerTest
       pohjakoulutusKk = Some("""["pohjakoulutus_yo", "pohjakoulutus_kk"]""")
     ) // → cell 18 = "1", cell 43 = "pohjakoulutus_yo,pohjakoulutus_kk"
     insertHakukohde()
-    insertHakutoive()
+    insertHakutoive(ensikertalainen = Some(true)) // → cell 23 = "X"
     insertValintarekisteri(
       maksunTila = Some("MAKSETTU"),
       valinnanTila = Some(VALINTATIETO),
@@ -4058,7 +3977,6 @@ class ExternalKKHakijatControllerTest
       ehdollistiHyvaksyttavissaEhtoEn = Some("Ehto EN")
     ) // → cell 14 = "MAKSETTU", cell 35 = VALINTATIETO, cell 36 = TS_HYVAKSYTTY, cell 37 = "82.5", cell 38 = HyvaksymisenEhto(...)
     insertYlioppilas(onYlioppilas = true, valmistumisVuosi = Some(2024)) // → cell 21 = "X", cell 22 = "2024"
-    insertSupaTieto(avain = "ensikertalainen", arvo = Some("true"))      // → cell 23 = "X"
     insertToteutus(koulutuksenAlkamisvuosi = Some(2026), koulutuksenAlkamiskausiuri = Some("kausi_s#1"))
     insertKoulutus(
       ulkoinenTunniste = Some("TKID-1"),

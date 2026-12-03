@@ -85,17 +85,11 @@ class ExternalKKHakijatRepository(db: ReadOnlyDatabase) extends KKHakijatExtract
             hlo.aidinkieli,
             hlo.syntymaaika,
             hlo.turvakielto,
-            -- Supan valintadata kattaa vain sen omat haut. Muuten käytetään gen_hakutoiveen
-            -- ensikertalaisuutta: vanhoissa hauissa (int_sure_haut) Suren oma tieto, muissa Supan
-            -- ensikertalaisuustieto.
-            coalesce(
-              (SELECT bool_or(st.arvo IN ('true', '"true"')) FROM gen.gen_supa_tieto st
-                WHERE st.hakemus_oid = hakemus.hakemus_oid
-                  AND st.avain = 'ensikertalainen'
-                  AND st.arvo IN ('true', '"true"', 'false', '"false"')),
-              (SELECT bool_or(ht.ensikertalainen) FROM gen.gen_hakutoive ht
-                WHERE ht.hakemus_oid = hakemus.hakemus_oid)
-            ) AS ensikertalainen,
+            -- gen_hakutoive valitsee lähteen haun mukaan: vanhoissa hauissa (int_sure_haut) Suren
+            -- tieto, muissa Supan. gen_supa_tietoa ei käytetä, koska siinä on Supan laskema arvo
+            -- myös vanhoille hauille.
+            (SELECT bool_or(ht.ensikertalainen) FROM gen.gen_hakutoive ht
+              WHERE ht.hakemus_oid = hakemus.hakemus_oid) AS ensikertalainen,
             haku.haku_vuosi,
             haku.haku_kausi,
             -- ONR:n master-henkilö; etusijajärjestys valitaan KKHakijaRow.asHakijassa.
