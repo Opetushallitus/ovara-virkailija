@@ -37,6 +37,7 @@ case class KKPaatettavaOpiskeluoikeusEntity(
   opiskeluoikeusAvain: String,
   opiskeluoikeudenNimi: Kielistetty,
   opiskeluoikeudenAlkuPvm: Option[LocalDate],
+  opiskeluoikeudenLoppuPvm: Option[LocalDate],
   opiskeluoikeudenViimeisinTila: String,
   koulutusaste: Option[String],
   koulutusKoodi: Option[String],
