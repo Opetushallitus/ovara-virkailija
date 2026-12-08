@@ -71,7 +71,14 @@ class YosService(
               case (Some(alkuPvm), Some(vastaanottoAjankohta)) => !alkuPvm.isBefore(vastaanottoAjankohta)
               case _                                           => false
             }
-            if (onJuuriVastaanotettuOpiskeluoikeus) {
+            val opiskeluoikeudenPaattymispvm = uudenOpiskeluoikeudenAlkamispvm.map(_.minusDays(1))
+            if (
+              onJuuriVastaanotettuOpiskeluoikeus || !vastaaTilaHakuehtoa(
+                o,
+                opiskeluoikeudenPaattymispvm,
+                params.opiskeluoikeudenTila
+              )
+            ) {
               None
             } else {
               Some(
@@ -85,8 +92,7 @@ class YosService(
                   opiskelijaAvain = o.opiskelijaAvain,
                   opiskeluoikeusAvain = o.opiskeluoikeusAvain,
                   opiskeluoikeudenNimi = o.opiskeluoikeudenNimi,
-                  opiskeluoikeudenPaattymispvm =
-                    uudenOpiskeluoikeudenAlkamispvm.map(aloitusPvm => aloitusPvm.minusDays(1)),
+                  opiskeluoikeudenPaattymispvm = opiskeluoikeudenPaattymispvm,
                   opiskeluoikeudenViimeisinTila = o.opiskeluoikeudenViimeisinTila,
                   naytettyHakijalle = matchingValintaRekisteriTieto
                     .exists(tieto => tieto.naytettyPaatettavaOikeus.equals(o.yksiloivaTunniste)),
@@ -108,6 +114,28 @@ class YosService(
       .filter(_.isDefined)
       .map(_.get)
   }
+
+  /**
+   * Opiskeluoikeus on päätetty YOSin takia, kun VIRTAn loppupäivä on sama kuin YOSin mukainen päättymispäivä,
+   * vaikka VIRTA-tila ei vielä olisikaan päätetty (päättymispäivä tulevaisuudessa).
+   */
+  private def onPaatettyYosinTakia(
+    o: KKPaatettavaOpiskeluoikeusEntity,
+    opiskeluoikeudenPaattymispvm: Option[LocalDate]
+  ): Boolean =
+    o.opiskeluoikeudenLoppuPvm.isDefined && o.opiskeluoikeudenLoppuPvm == opiskeluoikeudenPaattymispvm
+
+  private def vastaaTilaHakuehtoa(
+    o: KKPaatettavaOpiskeluoikeusEntity,
+    opiskeluoikeudenPaattymispvm: Option[LocalDate],
+    opiskeluoikeudenTila: Option[String]
+  ): Boolean =
+    opiskeluoikeudenTila.filterNot(_.isBlank) match {
+      case Some("paatettavissa") => !onPaatettyYosinTakia(o, opiskeluoikeudenPaattymispvm)
+      case Some("paatetty")      =>
+        o.opiskeluoikeudenViimeisinTila == "7" || onPaatettyYosinTakia(o, opiskeluoikeudenPaattymispvm)
+      case _ => true
+    }
 
   private def getOpiskeluoikeudet(
     orgOids: List[String],

@@ -132,4 +132,48 @@ class YosServiceTest {
     assertTrue(oikeudet.isEmpty)
   }
 
+  private val YOSIN_PAATTYMISPVM = LocalDate.of(2026, 7, 14)
+
+  private def haeTilalla(
+    tila: Option[String],
+    opiskeluoikeus: fi.oph.ovara.backend.domain.KKPaatettavaOpiskeluoikeusEntity
+  ) = {
+    when(db.run(any(), ArgumentMatchers.eq("opiskeluoikeudetQuery"))).thenReturn(List(opiskeluoikeus))
+    when(db.run(any(), ArgumentMatchers.eq("sitovastiVastaanottaneetQuery"))).thenReturn(List(VASTAANOTTO))
+    when(db.run(any(), ArgumentMatchers.eq("yosHenkilotQuery"))).thenReturn(List(HENKILO))
+    when(db.run(any(), ArgumentMatchers.eq("valintarekisteriYosQuery"))).thenReturn(List(YOS_VALINTAREKISTERI))
+    service.getPaattyvatOpiskeluOikeudet(orgs, params.copy(opiskeluoikeudenTila = tila))
+  }
+
+  private val yosinTakiaPaatetty = OPISKELUOIKEUS.copy(opiskeluoikeudenLoppuPvm = Some(YOSIN_PAATTYMISPVM))
+  private val muuLoppuPvm        = OPISKELUOIKEUS.copy(opiskeluoikeudenLoppuPvm = Some(YOSIN_PAATTYMISPVM.plusDays(1)))
+
+  @Test
+  def yosinTakiaPaatettyNakyyPaatettyHaussa(): Unit =
+    assertEquals(1, haeTilalla(Some("paatetty"), yosinTakiaPaatetty).size)
+
+  @Test
+  def yosinTakiaPaatettyEiNayPaatettavissaHaussa(): Unit =
+    assertTrue(haeTilalla(Some("paatettavissa"), yosinTakiaPaatetty).isEmpty)
+
+  @Test
+  def yosinTakiaPaatettyNakyyKaikkiHaussa(): Unit =
+    assertEquals(1, haeTilalla(None, yosinTakiaPaatetty).size)
+
+  @Test
+  def eriLoppuPvmEiNayPaatettyHaussaMuttaNakyyPaatettavissa(): Unit = {
+    assertTrue(haeTilalla(Some("paatetty"), muuLoppuPvm).isEmpty)
+    assertEquals(1, haeTilalla(Some("paatettavissa"), muuLoppuPvm).size)
+  }
+
+  @Test
+  def ilmanLoppuPvmaaNakyyPaatettavissaMuttaEiPaatetty(): Unit = {
+    assertEquals(1, haeTilalla(Some("paatettavissa"), OPISKELUOIKEUS).size)
+    assertTrue(haeTilalla(Some("paatetty"), OPISKELUOIKEUS).isEmpty)
+  }
+
+  @Test
+  def virrassaPaatettyNakyyPaatettyHaussa(): Unit =
+    assertEquals(1, haeTilalla(Some("paatetty"), OPISKELUOIKEUS.copy(opiskeluoikeudenViimeisinTila = "7")).size)
+
 }

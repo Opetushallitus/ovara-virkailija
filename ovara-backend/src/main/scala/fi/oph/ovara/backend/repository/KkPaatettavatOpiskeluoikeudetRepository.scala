@@ -49,7 +49,10 @@ class KkPaatettavatOpiskeluoikeudetRepository extends Extractors {
         .map(t =>
           if (t.equals("paatettavissa"))
             "AND oo.virta_opiskeluoikeuden_tila in ('1', '2', '4')"
-          else if (t.equals("paatetty")) "AND oo.virta_opiskeluoikeuden_tila = '7'"
+          // YOSin takia päätetyillä (loppu_pvm asetettu tulevaisuuteen, tila vielä aktiivinen) tarkistetaan
+          // loppu_pvm:n vastaavuus laskettuun YOS-päättymispäivään vasta YosServicessä
+          else if (t.equals("paatetty"))
+            "AND (oo.virta_opiskeluoikeuden_tila = '7' OR (oo.virta_opiskeluoikeuden_tila IN ('1', '2', '4') AND oo.loppu_pvm IS NOT NULL))"
           else ""
         )
         .getOrElse("")
@@ -58,6 +61,7 @@ class KkPaatettavatOpiskeluoikeudetRepository extends Extractors {
           oo.virta_tunniste AS opiskeluoikeusAvain,
           oo.nimi_fi, oo.nimi_sv, oo.nimi_en,
           oo.alku_pvm,
+          oo.loppu_pvm,
           oo.virta_opiskeluoikeuden_tila AS opiskeluoikeudenViimeisinTila,
           oo.koulutusaste,
           oo.koulutus_koodi AS koulutusKoodi,
