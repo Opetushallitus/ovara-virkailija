@@ -37,6 +37,7 @@ case class KKPaatettavaOpiskeluoikeusEntity(
   opiskeluoikeusAvain: String,
   opiskeluoikeudenNimi: Kielistetty,
   opiskeluoikeudenAlkuPvm: Option[LocalDate],
+  opiskeluoikeudenLoppuPvm: Option[LocalDate],
   opiskeluoikeudenViimeisinTila: String,
   koulutusaste: Option[String],
   koulutusKoodi: Option[String],
@@ -59,7 +60,9 @@ case class KKSitovastiVastaanottanut(
   haunNimi: Kielistetty,
   oppilaitosOid: String,
   oppilaitosNimi: Kielistetty,
-  koulutusKoodit: List[KoulutusKoodi]
+  koulutusKoodit: List[KoulutusKoodi],
+  paateltyAlkamisajankohta: Option[LocalDate] = None,
+  paateltyHenkilokohtainenSuunnitelma: Boolean = false
 )
 
 case class YosHenkilo(

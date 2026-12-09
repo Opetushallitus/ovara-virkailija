@@ -19,6 +19,9 @@ import slick.sql.SqlStreamingAction
 class KkPaatettavatOpiskeluoikeudetRepository extends Extractors {
 
   val LOG: Logger = LoggerFactory.getLogger(classOf[KkPaatettavatOpiskeluoikeudetRepository])
+
+  // Yhden opiskeluoikeuden säädös on voimassa 1.8.2026 alkaen
+  private val YOS_AIKAISIN_PAATTYMISPVM = "2026-07-31"
   def organisaatioNameQuery(
     oppilaitos: String
   ): SqlStreamingAction[Vector[ParametriKaannos], ParametriKaannos, Effect] = {
@@ -49,7 +52,12 @@ class KkPaatettavatOpiskeluoikeudetRepository extends Extractors {
         .map(t =>
           if (t.equals("paatettavissa"))
             "AND oo.virta_opiskeluoikeuden_tila in ('1', '2', '4')"
-          else if (t.equals("paatetty")) "AND oo.virta_opiskeluoikeuden_tila = '7'"
+          // YOSin takia päätetyt: tila vielä aktiivinen, mutta loppu_pvm on YOSin mukainen päättymispäivä.
+          // YOS on voimassa 1.8.2026 alkaen, joten sitä aiemmat loppupäivät voidaan karsia.
+          // Vertailu YOSin mukaiseen päättymispäivään tehdään YosServicessä.
+          else if (t.equals("paatetty"))
+            s"""AND (oo.virta_opiskeluoikeuden_tila = '7'
+                 OR (oo.virta_opiskeluoikeuden_tila IN ('1', '2', '4') AND oo.loppu_pvm >= '$YOS_AIKAISIN_PAATTYMISPVM'))"""
           else ""
         )
         .getOrElse("")
@@ -58,6 +66,7 @@ class KkPaatettavatOpiskeluoikeudetRepository extends Extractors {
           oo.virta_tunniste AS opiskeluoikeusAvain,
           oo.nimi_fi, oo.nimi_sv, oo.nimi_en,
           oo.alku_pvm,
+          oo.loppu_pvm,
           oo.virta_opiskeluoikeuden_tila AS opiskeluoikeudenViimeisinTila,
           oo.koulutusaste,
           oo.koulutus_koodi AS koulutusKoodi,
@@ -93,7 +102,9 @@ class KkPaatettavatOpiskeluoikeudetRepository extends Extractors {
           haku.haku_nimi_fi, haku.haku_nimi_sv, haku.haku_nimi_en,
           org.organisaatio_oid,
           org.nimi_fi, org.nimi_sv, org.nimi_en,
-          koulutus_koodit.koodit
+          koulutus_koodit.koodit,
+          hk.paatelty_alkamisajankohta,
+          hk.paatelty_henkilokohtainen_suunnitelma
         FROM gen.gen_valintarekisteri vr
         INNER JOIN gen.gen_henkilo hlo ON hlo.henkilo_oid = vr.henkilo_oid
         INNER JOIN gen.gen_hakukohde hk ON vr.hakukohde_oid = hk.hakukohde_oid
