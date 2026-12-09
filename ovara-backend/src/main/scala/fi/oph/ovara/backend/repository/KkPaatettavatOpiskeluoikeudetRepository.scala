@@ -103,7 +103,8 @@ class KkPaatettavatOpiskeluoikeudetRepository extends Extractors {
           org.organisaatio_oid,
           org.nimi_fi, org.nimi_sv, org.nimi_en,
           koulutus_koodit.koodit,
-          hk.paatelty_alkamisajankohta
+          hk.paatelty_alkamisajankohta,
+          hk.paatelty_henkilokohtainen_suunnitelma
         FROM gen.gen_valintarekisteri vr
         INNER JOIN gen.gen_henkilo hlo ON hlo.henkilo_oid = vr.henkilo_oid
         INNER JOIN gen.gen_hakukohde hk ON vr.hakukohde_oid = hk.hakukohde_oid
