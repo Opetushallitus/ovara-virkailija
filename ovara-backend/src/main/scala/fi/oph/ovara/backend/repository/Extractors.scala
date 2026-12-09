@@ -197,7 +197,8 @@ trait Extractors extends GenericOvaraJsonFormats {
       haunNimi = Map(Fi -> r.nextString(), Sv -> r.nextString(), En -> r.nextString()),
       oppilaitosOid = r.nextString(),
       oppilaitosNimi = Map(Fi -> r.nextString(), Sv -> r.nextString(), En -> r.nextString()),
-      koulutusKoodit = extractKoulutusKoodit(r.nextStringOption())
+      koulutusKoodit = extractKoulutusKoodit(r.nextStringOption()),
+      paateltyAlkamisajankohta = extractDateOption(r.nextDateOption())
     )
   )
 

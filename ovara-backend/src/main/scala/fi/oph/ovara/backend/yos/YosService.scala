@@ -37,22 +37,37 @@ class YosService(
   ): List[KkPaatettavaOpiskeluoikeus] = {
     val opiskeluoikeudet         = getOpiskeluoikeudet(orgOids, params)
     val sitovastiVastaanottaneet = getSitovastivastaanottaneet(opiskeluoikeudet)
-    val yossiinKuuluvat: List[(KKPaatettavaOpiskeluoikeusEntity, KKSitovastiVastaanottanut)] =
+    val yossiinKuuluvatEhdokkaat: List[(KKPaatettavaOpiskeluoikeusEntity, List[KKSitovastiVastaanottanut])] =
       opiskeluoikeudet
-        .map(o => {
-          sitovastiVastaanottaneet
-            .find(v =>
-              v.oppijanumero.equals(o.oppijanumero)
-                && YosPredicate.onkoOikeusKoulutusAsteenMukaanYosinPiirissa(o, v)
-            )
-            .map(v => (o, v))
-        })
-        .filter(_.isDefined)
-        .map(_.get)
-    val yossiinKuuluvatHenkilot = getYossinPiiriinKuuluvatHenkilot(yossiinKuuluvat, params)
+        .map(o =>
+          (
+            o,
+            sitovastiVastaanottaneet
+              .filter(v =>
+                v.oppijanumero.equals(o.oppijanumero)
+                  && YosPredicate.onkoOikeusKoulutusAsteenMukaanYosinPiirissa(o, v)
+              )
+          )
+        )
+        .filter((_, vastaanotot) => vastaanotot.nonEmpty)
+    val yossiinKuuluvatHenkilot =
+      getYossinPiiriinKuuluvatHenkilot(yossiinKuuluvatEhdokkaat.map((o, vs) => (o, vs.head)), params)
     val yosValintarekisteriTiedot: Map[String, List[YosValintarekisteriTiedot]] = getYosValintarekisteriTiedot(
       yossiinKuuluvatHenkilot
     )
+    // Jos henkilöllä on useampi sitova vastaanotto, valitaan se, jonka YOS-tiedot koskevat tätä opiskeluoikeutta,
+    // tai jos sellaista ei ole, viimeisimpänä vastaanotettu
+    val yossiinKuuluvat: List[(KKPaatettavaOpiskeluoikeusEntity, KKSitovastiVastaanottanut)] =
+      yossiinKuuluvatEhdokkaat.map((o, vastaanotot) => {
+        val yosTiedot   = yosValintarekisteriTiedot.getOrElse(o.oppijanumero, List.empty)
+        val vastaanotto = vastaanotot
+          .find(v =>
+            yosTiedot
+              .exists(t => t.hakemusOid.equals(v.hakemusOid) && t.naytettyPaatettavaOikeus.equals(o.yksiloivaTunniste))
+          )
+          .getOrElse(vastaanotot.maxBy(_.vastaanottoAjankohta.map(_.toEpochDay).getOrElse(Long.MinValue)))
+        (o, vastaanotto)
+      })
     yossiinKuuluvat
       .map((o, v) =>
         yossiinKuuluvatHenkilot
@@ -64,7 +79,11 @@ class YosService(
                 tiedot.hakemusOid.equals(v.hakemusOid) && tiedot.naytettyPaatettavaOikeus
                   .equals(o.yksiloivaTunniste)
               )
-            val uudenOpiskeluoikeudenAlkamispvm = matchingValintaRekisteriTieto.flatMap(_.paateltyAloitusPvm)
+            // Ensisijaisesti valintarekisteriin vastaanoton yhteydessä tallennettu päätelty aloituspäivä.
+            // Se puuttuu mm. virkailijan tekemiltä vastaanotoilta, jolloin päätellään samoin kuin valintarekisterissä.
+            val uudenOpiskeluoikeudenAlkamispvm = matchingValintaRekisteriTieto
+              .flatMap(_.paateltyAloitusPvm)
+              .orElse(YosService.paatteleAloituspvm(v.paateltyAlkamisajankohta, v.vastaanottoAjankohta))
             // ei näytetä vastaanotettua uutta opiskeluoikeutta päätettävissä.
             // opikeluoikeuden alkupäivän vertailu vastaanottoajankohtaan on ainoa keino tunnistaa tilanne toistaiseksi
             val onJuuriVastaanotettuOpiskeluoikeus = (o.opiskeluoikeudenAlkuPvm, v.vastaanottoAjankohta) match {
@@ -208,4 +227,18 @@ class YosService(
         .groupBy(_.henkiloOid)
     }
   }
+}
+
+object YosService {
+
+  /**
+   * Vastaa valinta-tulos-servicen TimeUtils.getPaateltyAloitusajankohta -päättelyä: jos koulutuksen päätelty
+   * alkamispäivä on jo mennyt vastaanotettaessa (esim. varasijalta hyväksytty), aloituspäivä on vastaanottopäivä.
+   * Henkilökohtaisen suunnitelman tietoa ei ovarassa ole, joten sitä ei huomioida.
+   */
+  def paatteleAloituspvm(
+    hakukohteenAlkamispvm: Option[LocalDate],
+    vastaanottoAjankohta: Option[LocalDate]
+  ): Option[LocalDate] =
+    hakukohteenAlkamispvm.map(alkamispvm => vastaanottoAjankohta.filter(_.isAfter(alkamispvm)).getOrElse(alkamispvm))
 }
