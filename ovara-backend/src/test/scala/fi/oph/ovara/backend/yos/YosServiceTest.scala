@@ -66,8 +66,8 @@ class YosServiceTest {
     assertEquals(OPISKELUOIKEUS.opiskeluoikeudenViimeisinTila, oikeus.opiskeluoikeudenViimeisinTila)
     assertEquals(OPISKELUOIKEUS.opiskeluoikeusAvain, oikeus.opiskeluoikeusAvain)
     assertTrue(oikeus.naytettyHakijalle)
-    assertEquals(Some(LocalDate.of(2026, 7, 15)), oikeus.uudenOpiskeluoikeudenAlkamispvm)
-    assertEquals(Some(LocalDate.of(2026, 7, 14)), oikeus.opiskeluoikeudenPaattymispvm)
+    assertEquals(Some(LocalDate.of(2027, 1, 1)), oikeus.uudenOpiskeluoikeudenAlkamispvm)
+    assertEquals(Some(LocalDate.of(2026, 12, 31)), oikeus.opiskeluoikeudenPaattymispvm)
   }
 
   @Test
@@ -97,8 +97,8 @@ class YosServiceTest {
     assertEquals(OPISKELUOIKEUS.opiskeluoikeudenViimeisinTila, oikeus.opiskeluoikeudenViimeisinTila)
     assertEquals(OPISKELUOIKEUS.opiskeluoikeusAvain, oikeus.opiskeluoikeusAvain)
     assertFalse(oikeus.naytettyHakijalle)
-    assertEquals(None, oikeus.uudenOpiskeluoikeudenAlkamispvm)
-    assertEquals(None, oikeus.opiskeluoikeudenPaattymispvm)
+    assertEquals(Some(LocalDate.of(2027, 1, 1)), oikeus.uudenOpiskeluoikeudenAlkamispvm)
+    assertEquals(Some(LocalDate.of(2026, 12, 31)), oikeus.opiskeluoikeudenPaattymispvm)
   }
 
   @Test
@@ -132,7 +132,7 @@ class YosServiceTest {
     assertTrue(oikeudet.isEmpty)
   }
 
-  private val YOSIN_PAATTYMISPVM = LocalDate.of(2026, 7, 14)
+  private val YOSIN_PAATTYMISPVM = LocalDate.of(2026, 12, 31)
 
   private def haeTilalla(
     tila: Option[String],
@@ -192,13 +192,14 @@ class YosServiceTest {
     )
   }
 
-  private val HAKUKOHTEEN_ALKAMISPVM = LocalDate.of(2026, 8, 1)
+  private val HAKUKOHTEEN_ALKAMISPVM = LocalDate.of(2027, 8, 1)
 
   private def haeHakukohteenAlkamispvmlla(
     tila: Option[String],
     yosRivit: List[fi.oph.ovara.backend.domain.YosValintarekisteriTiedot],
     vastaanottoAjankohta: LocalDate = HAKUKOHTEEN_ALKAMISPVM.minusDays(30),
-    loppuPvm: LocalDate = HAKUKOHTEEN_ALKAMISPVM.minusDays(1)
+    loppuPvm: LocalDate = HAKUKOHTEEN_ALKAMISPVM.minusDays(1),
+    henkilokohtainenSuunnitelma: Boolean = false
   ) = {
     when(db.run(any(), ArgumentMatchers.eq("opiskeluoikeudetQuery")))
       .thenReturn(List(OPISKELUOIKEUS.copy(opiskeluoikeudenLoppuPvm = Some(loppuPvm))))
@@ -207,7 +208,8 @@ class YosServiceTest {
         List(
           VASTAANOTTO.copy(
             paateltyAlkamisajankohta = Some(HAKUKOHTEEN_ALKAMISPVM),
-            vastaanottoAjankohta = Some(vastaanottoAjankohta)
+            vastaanottoAjankohta = Some(vastaanottoAjankohta),
+            paateltyHenkilokohtainenSuunnitelma = henkilokohtainenSuunnitelma
           )
         )
       )
@@ -241,30 +243,60 @@ class YosServiceTest {
   }
 
   @Test
-  def valintarekisterinPaateltyAloituspaivaOhittaaHakukohteenPaivan(): Unit = {
-    // YOS_VALINTAREKISTERI: päätelty aloituspäivä 15.7.2026
-    val paatetyt = haeHakukohteenAlkamispvmlla(
+  def paatteleeAloituspaivanUudelleenEikaKayttaValintarekisterinTallentamaaPaivaa(): Unit = {
+    // vastaanotettaessa päätelty ja valintarekisteriin tallentunut aloituspäivä 1.9.2027,
+    // hakukohteen alkamisajankohta korjattu jälkikäteen 1.8.2027:ksi
+    val yosRivi  = YOS_VALINTAREKISTERI.copy(paateltyAloitusPvm = Some(LocalDate.of(2027, 9, 1)))
+    val paatetyt = haeHakukohteenAlkamispvmlla(Some("paatetty"), List(yosRivi))
+    assertEquals(1, paatetyt.size)
+    assertEquals(Some(HAKUKOHTEEN_ALKAMISPVM.minusDays(1)), paatetyt.head.opiskeluoikeudenPaattymispvm)
+    assertTrue(paatetyt.head.naytettyHakijalle)
+    assertTrue(
+      haeHakukohteenAlkamispvmlla(
+        Some("paatetty"),
+        List(yosRivi),
+        loppuPvm = LocalDate.of(2027, 8, 31)
+      ).isEmpty
+    )
+  }
+
+  @Test
+  def kayttaaVastaanottopaivaaHenkilokohtaisellaSuunnitelmalla(): Unit = {
+    // kouta palauttaa henkilökohtaisellakin suunnitelmalla haun/toteutuksen alkamispäivän, sitä ei käytetä
+    val vastaanotto = HAKUKOHTEEN_ALKAMISPVM.minusDays(30)
+    val paatetyt    = haeHakukohteenAlkamispvmlla(
       Some("paatetty"),
-      List(YOS_VALINTAREKISTERI),
-      loppuPvm = LocalDate.of(2026, 7, 14)
+      List.empty,
+      vastaanottoAjankohta = vastaanotto,
+      loppuPvm = vastaanotto.minusDays(1),
+      henkilokohtainenSuunnitelma = true
     )
     assertEquals(1, paatetyt.size)
-    assertEquals(Some(LocalDate.of(2026, 7, 14)), paatetyt.head.opiskeluoikeudenPaattymispvm)
-    assertTrue(paatetyt.head.naytettyHakijalle)
-    assertTrue(haeHakukohteenAlkamispvmlla(Some("paatetty"), List(YOS_VALINTAREKISTERI)).isEmpty)
+    assertEquals(Some(vastaanotto), paatetyt.head.uudenOpiskeluoikeudenAlkamispvm)
+    assertEquals(Some(vastaanotto.minusDays(1)), paatetyt.head.opiskeluoikeudenPaattymispvm)
   }
 
   @Test
   def paatteleeAloituspaivanKutenValintarekisteri(): Unit = {
-    val alkamispvm = LocalDate.of(2026, 8, 1)
-    assertEquals(Some(alkamispvm), YosService.paatteleAloituspvm(Some(alkamispvm), Some(alkamispvm.minusDays(10))))
-    assertEquals(Some(alkamispvm), YosService.paatteleAloituspvm(Some(alkamispvm), Some(alkamispvm)))
+    val alkamispvm = LocalDate.of(2027, 8, 1)
+    assertEquals(
+      Some(alkamispvm),
+      YosService.paatteleAloituspvm(Some(alkamispvm), false, Some(alkamispvm.minusDays(10)))
+    )
+    assertEquals(Some(alkamispvm), YosService.paatteleAloituspvm(Some(alkamispvm), false, Some(alkamispvm)))
     assertEquals(
       Some(alkamispvm.plusDays(5)),
-      YosService.paatteleAloituspvm(Some(alkamispvm), Some(alkamispvm.plusDays(5)))
+      YosService.paatteleAloituspvm(Some(alkamispvm), false, Some(alkamispvm.plusDays(5)))
     )
-    assertEquals(Some(alkamispvm), YosService.paatteleAloituspvm(Some(alkamispvm), None))
-    assertEquals(None, YosService.paatteleAloituspvm(None, Some(alkamispvm)))
+    assertEquals(Some(alkamispvm), YosService.paatteleAloituspvm(Some(alkamispvm), false, None))
+    assertEquals(None, YosService.paatteleAloituspvm(None, false, Some(alkamispvm)))
+    // henkilökohtainen suunnitelma: aina vastaanottopäivä
+    assertEquals(
+      Some(alkamispvm.minusDays(10)),
+      YosService.paatteleAloituspvm(Some(alkamispvm), true, Some(alkamispvm.minusDays(10)))
+    )
+    assertEquals(Some(alkamispvm), YosService.paatteleAloituspvm(None, true, Some(alkamispvm)))
+    assertEquals(None, YosService.paatteleAloituspvm(Some(alkamispvm), true, None))
   }
 
   @Test

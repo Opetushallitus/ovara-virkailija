@@ -79,11 +79,14 @@ class YosService(
                 tiedot.hakemusOid.equals(v.hakemusOid) && tiedot.naytettyPaatettavaOikeus
                   .equals(o.yksiloivaTunniste)
               )
-            // Ensisijaisesti valintarekisteriin vastaanoton yhteydessä tallennettu päätelty aloituspäivä.
-            // Se puuttuu mm. virkailijan tekemiltä vastaanotoilta, jolloin päätellään samoin kuin valintarekisterissä.
-            val uudenOpiskeluoikeudenAlkamispvm = matchingValintaRekisteriTieto
-              .flatMap(_.paateltyAloitusPvm)
-              .orElse(YosService.paatteleAloituspvm(v.paateltyAlkamisajankohta, v.vastaanottoAjankohta))
+            // Aloituspäivä päätellään aina uudelleen samoin kuin valintatulospalvelussa, jotta korjattu data
+            // (esim. hakukohteen alkamisajankohta) näkyy raportilla.
+            val uudenOpiskeluoikeudenAlkamispvm =
+              YosService.paatteleAloituspvm(
+                v.paateltyAlkamisajankohta,
+                v.paateltyHenkilokohtainenSuunnitelma,
+                v.vastaanottoAjankohta
+              )
             // ei näytetä vastaanotettua uutta opiskeluoikeutta päätettävissä.
             // opikeluoikeuden alkupäivän vertailu vastaanottoajankohtaan on ainoa keino tunnistaa tilanne toistaiseksi
             val onJuuriVastaanotettuOpiskeluoikeus = (o.opiskeluoikeudenAlkuPvm, v.vastaanottoAjankohta) match {
@@ -232,13 +235,17 @@ class YosService(
 object YosService {
 
   /**
-   * Vastaa valinta-tulos-servicen TimeUtils.getPaateltyAloitusajankohta -päättelyä: jos koulutuksen päätelty
-   * alkamispäivä on jo mennyt vastaanotettaessa (esim. varasijalta hyväksytty), aloituspäivä on vastaanottopäivä.
-   * Henkilökohtaisen suunnitelman tietoa ei ovarassa ole, joten sitä ei huomioida.
+   * Vastaa valinta-tulos-servicen TimeUtils.getPaateltyAloitusajankohta -päättelyä:
+   *  - henkilökohtainen suunnitelma: aloituspäivä on vastaanottopäivä
+   *  - koulutuksen päätelty alkamispäivä mennyt vastaanotettaessa (esim. varasijalta hyväksytty): vastaanottopäivä
+   *  - muuten koulutuksen päätelty alkamispäivä
    */
   def paatteleAloituspvm(
     hakukohteenAlkamispvm: Option[LocalDate],
+    henkilokohtainenSuunnitelma: Boolean,
     vastaanottoAjankohta: Option[LocalDate]
   ): Option[LocalDate] =
-    hakukohteenAlkamispvm.map(alkamispvm => vastaanottoAjankohta.filter(_.isAfter(alkamispvm)).getOrElse(alkamispvm))
+    if (henkilokohtainenSuunnitelma) vastaanottoAjankohta
+    else
+      hakukohteenAlkamispvm.map(alkamispvm => vastaanottoAjankohta.filter(_.isAfter(alkamispvm)).getOrElse(alkamispvm))
 }

@@ -61,7 +61,8 @@ case class KKSitovastiVastaanottanut(
   oppilaitosOid: String,
   oppilaitosNimi: Kielistetty,
   koulutusKoodit: List[KoulutusKoodi],
-  paateltyAlkamisajankohta: Option[LocalDate] = None
+  paateltyAlkamisajankohta: Option[LocalDate] = None,
+  paateltyHenkilokohtainenSuunnitelma: Boolean = false
 )
 
 case class YosHenkilo(
