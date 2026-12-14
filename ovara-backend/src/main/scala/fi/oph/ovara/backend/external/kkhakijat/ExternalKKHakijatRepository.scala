@@ -83,7 +83,8 @@ class ExternalKKHakijatRepository(db: ReadOnlyDatabase) extends KKHakijatExtract
             hakemus.jatetty,
             -- Suren tapaan viimeisin muokkaus on hakemuksen viimeisimmän version luontiaika.
             hakemus.luotu,
-            hakemus.pohjakoulutus_kk,
+            -- Suren tapaan Atarun kkPohjakoulutusLomake: uuden moduulin vastaukset ja vanhan moduulin koodit.
+            hakemus.pohjakoulutus_kk_lomake,
             hlo.aidinkieli,
             hlo.syntymaaika,
             hlo.turvakielto,

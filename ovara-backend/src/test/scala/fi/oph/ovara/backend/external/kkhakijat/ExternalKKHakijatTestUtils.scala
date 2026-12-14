@@ -144,7 +144,11 @@ trait ExternalKKHakijatTestUtils {
     valintatuloksenJulkaisulupa: Option[Boolean] = Some(VALINTATULOKSEN_JULKAISULUPA),
     jatetty: Option[java.time.OffsetDateTime] = Some(JATETTY),
     muokattu: Option[java.time.OffsetDateTime] = Some(MUOKATTU),
+    // Vain uuden moduulin vastaukset. Rajapinta ei lue tätä; parametrilla testataan, että se lukee
+    // pohjakoulutus_kk_lomaketta eikä tätä.
     pohjakoulutusKk: Option[String] = None,
+    // Uuden ja vanhan moduulin pohjakoulutukset, jotka rajapinta palauttaa.
+    pohjakoulutusKkLomake: Option[String] = None,
     lahiosoite: Option[String] = Some(LAHIOSOITE),
     postinumero: Option[String] = Some(POSTINUMERO),
     postitoimipaikka: Option[String] = Some(HELSINKI),
@@ -194,7 +198,8 @@ trait ExternalKKHakijatTestUtils {
           $ulkKunta,
           $poistettu,
           $hakemusmaksunTila,
-          $kieli)""",
+          $kieli,
+          $pohjakoulutusKkLomake::jsonb)""",
       "Insert test kk-hakemus"
     )
   }
@@ -444,7 +449,8 @@ trait ExternalKKHakijatTestUtils {
               ulk_kunta                      text,
               poistettu                      boolean,
               hakemusmaksun_tila             text,
-              kieli                          text
+              kieli                          text,
+              pohjakoulutus_kk_lomake        jsonb
           );
 
           CREATE TABLE gen.gen_henkilo (

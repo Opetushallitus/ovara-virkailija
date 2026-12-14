@@ -2753,7 +2753,7 @@ class ExternalKKHakijatControllerTest
   @Test
   def pohjakoulutusPopulatedFromHakemus(): Unit = {
     initSchema()
-    insertHakemus(pohjakoulutusKk = Some("""["pohjakoulutus_yo"]"""))
+    insertHakemus(pohjakoulutusKkLomake = Some("""["pohjakoulutus_yo"]"""))
     insertHakukohde()
     insertHakutoive()
 
@@ -2766,7 +2766,7 @@ class ExternalKKHakijatControllerTest
   @Test
   def pohjakoulutusMultipleValuesPreserveOrder(): Unit = {
     initSchema()
-    insertHakemus(pohjakoulutusKk = Some("""["pohjakoulutus_yo", "pohjakoulutus_kk"]"""))
+    insertHakemus(pohjakoulutusKkLomake = Some("""["pohjakoulutus_yo", "pohjakoulutus_kk"]"""))
     insertHakukohde()
     insertHakutoive()
 
@@ -2779,11 +2779,30 @@ class ExternalKKHakijatControllerTest
 
   @Test
   def pohjakoulutusEmptyWhenColumnNull(): Unit = {
-    seedMinimalHakija() // insertHakemus default pohjakoulutusKk = None
+    seedMinimalHakija() // insertHakemus default pohjakoulutusKkLomake = None
 
     get()
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].pohjakoulutus").isEmpty)
+  }
+
+  // Suren tapaan pohjakoulutus on gen_hakemuksen pohjakoulutus_kk_lomake, jossa ovat myös vanhan moduulin
+  // koodit, eikä pelkät uuden moduulin vastaukset (pohjakoulutus_kk).
+  @Test
+  def pohjakoulutusFromLomakeColumnNotPohjakoulutusKk(): Unit = {
+    initSchema()
+    insertHakemus(
+      pohjakoulutusKk = Some("""["pohjakoulutus_yo"]"""),
+      pohjakoulutusKkLomake = Some("""["pohjakoulutus_yo", "pohjakoulutus_ulk"]""")
+    )
+    insertHakukohde()
+    insertHakutoive()
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].pohjakoulutus", hasSize[Any](2)))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].pohjakoulutus[0]").value("pohjakoulutus_yo"))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].pohjakoulutus[1]").value("pohjakoulutus_ulk"))
   }
 
   // ---- HakukohteenKoulutukset ----
@@ -4026,7 +4045,7 @@ class ExternalKKHakijatControllerTest
     insertHakemus(
       insertHenkilo = false,
       asiointikieli = Some(1),
-      pohjakoulutusKk = Some("""["pohjakoulutus_yo", "pohjakoulutus_kk"]""")
+      pohjakoulutusKkLomake = Some("""["pohjakoulutus_yo", "pohjakoulutus_kk"]""")
     ) // → cell 18 = "1", cell 43 = "pohjakoulutus_yo,pohjakoulutus_kk"
     insertHakukohde()
     insertHakutoive(ensikertalainen = Some(true)) // → cell 23 = "X"
