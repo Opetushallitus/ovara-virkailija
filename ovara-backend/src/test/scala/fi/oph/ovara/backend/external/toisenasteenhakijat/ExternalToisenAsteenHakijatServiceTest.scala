@@ -783,6 +783,101 @@ class ExternalToisenAsteenHakijatServiceTest
     assert(response.toOption.get.isEmpty)
   }
 
+  // Suoritusrekisterin tarjoaja on hakukohteen järjestyspaikka, ei sen organisaatio (kouta-omistaja). Kun ne
+  // eroavat, rajaus ja oikeudet eivät voi osua väärään sarakkeeseen huomaamatta. Rajauksen osuminen
+  // järjestyspaikkaan on jo kontrollerin opetuspistetestissä.
+
+  it should "not match organisaatioOid against the hakukohde's organisaatio" in {
+    seedHakijaWithErillinenJarjestyspaikka()
+
+    val response = getHakijatAsPaakayttaja(HAKU_OID, None, Some(ORGANISAATIO_OID))
+
+    assert(response.toOption.get.isEmpty)
+  }
+
+  it should "limited scope matches the järjestyspaikka, not the hakukohde's organisaatio" in {
+    seedHakijaWithErillinenJarjestyspaikka()
+
+    val response = service.getHakijat(
+      HAKU_OID,
+      Some(HAKUKOHDE_OID),
+      None,
+      Valintarajaus.HAKENEET,
+      KayttooikeusScope.limited(Set(JARJESTYSPAIKKA_OID))
+    )
+
+    assert(getOnlyHakija(response).oppijanumero == OPPIJANUMERO)
+  }
+
+  it should "limited scope on the hakukohde's organisaatio does not cover a different järjestyspaikka" in {
+    seedHakijaWithErillinenJarjestyspaikka()
+
+    val response = service.getHakijat(
+      HAKU_OID,
+      Some(HAKUKOHDE_OID),
+      None,
+      Valintarajaus.HAKENEET,
+      KayttooikeusScope.limited(Set(ORGANISAATIO_OID))
+    )
+
+    assert(response.toOption.get.isEmpty)
+  }
+
+  // Rajaus ja oikeudet laajennetaan erikseen, ja hakutoiveen on osuttava molempiin.
+  it should "with organisaatioOid at a parent and rights at one child, return only that child's hakutoiveet" in {
+    initSchema()
+    insertHakemus()
+    insertHakukohde(hakukohdeOid = HAKUKOHDE_OID, jarjestyspaikkaOid = ORGANISAATIO_OID)
+    insertHakukohde(hakukohdeOid = HAKUKOHDE_OID_2, jarjestyspaikkaOid = ORGANISAATIO_OID_2)
+    insertHakutoive(hakukohdeOid = HAKUKOHDE_OID, hakutoivenumero = 1)
+    insertHakutoive(hakukohdeOid = HAKUKOHDE_OID_2, hakutoivenumero = 2)
+    withOrganisaatioHierarkia(Map(KOULUTUSTOIMIJA_OID -> List(ORGANISAATIO_OID, ORGANISAATIO_OID_2)))
+
+    val response = service.getHakijat(
+      HAKU_OID,
+      None,
+      Some(KOULUTUSTOIMIJA_OID),
+      Valintarajaus.HAKENEET,
+      KayttooikeusScope.limited(Set(ORGANISAATIO_OID))
+    )
+
+    assert(getOnlyHakija(response).hakemus.hakutoiveet.map(_.hakukohdeOid) == Seq(HAKUKOHDE_OID))
+  }
+
+  // Ovaran oma toiminta: suoritusrekisteri kaataa koko pyynnön, jos hakukohteella ei ole tarjoajaa.
+  it should "return a hakutoive without järjestyspaikka to a pääkäyttäjä querying by hakukohdeOid" in {
+    seedMinimalHakija()
+    poistaJarjestyspaikka(HAKUKOHDE_OID)
+
+    val response = getHakijatAsPaakayttaja(HAKU_OID, Some(HAKUKOHDE_OID), None)
+
+    assert(getOnlyHakija(response).oppijanumero == OPPIJANUMERO)
+  }
+
+  it should "drop a hakutoive without järjestyspaikka from an organisaatioOid query" in {
+    seedMinimalHakija()
+    poistaJarjestyspaikka(HAKUKOHDE_OID)
+
+    val response = getHakijatAsPaakayttaja(HAKU_OID, None, Some(ORGANISAATIO_OID))
+
+    assert(response.toOption.get.isEmpty)
+  }
+
+  it should "drop a hakutoive without järjestyspaikka from a limited scope" in {
+    seedMinimalHakija()
+    poistaJarjestyspaikka(HAKUKOHDE_OID)
+
+    val response = service.getHakijat(
+      HAKU_OID,
+      Some(HAKUKOHDE_OID),
+      None,
+      Valintarajaus.HAKENEET,
+      KayttooikeusScope.limited(Set(ORGANISAATIO_OID))
+    )
+
+    assert(response.toOption.get.isEmpty)
+  }
+
   it should "collapse HARKINNANVARAISESTI_HYVAKSYTTY and VARASIJALTA_HYVAKSYTTY to valinta code 1" in {
     initSchema()
     insertHakemus()
@@ -1144,6 +1239,14 @@ class ExternalToisenAsteenHakijatServiceTest
     valintarajaus: Valintarajaus = Valintarajaus.HAKENEET
   ): Either[String, Seq[ToisenAsteenHakija]] =
     service.getHakijat(hakuOid, hakukohdeOid, organisaatioOid, valintarajaus, KayttooikeusScope.paakayttaja)
+
+  /** Yksi hakija, jonka hakukohteen järjestyspaikka (JARJESTYSPAIKKA_OID) eroaa sen organisaatiosta. */
+  private def seedHakijaWithErillinenJarjestyspaikka(): Unit = {
+    initSchema()
+    insertHakemus()
+    insertHakukohde(jarjestyspaikkaOid = JARJESTYSPAIKKA_OID, organisaatioOid = Some(ORGANISAATIO_OID))
+    insertHakutoive()
+  }
 
   private def resetDb(): Unit = {
     db.run(sqlu"""DROP SCHEMA IF EXISTS gen, pub CASCADE""", "Drop everything")

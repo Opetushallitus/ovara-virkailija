@@ -55,6 +55,11 @@ class CommonRepositoryTest {
               tila                text,
               jarjestyspaikka_oid text
           );
+
+          CREATE TABLE pub.pub_dim_organisaatio_rakenne (
+              parent_oid text,
+              child_oid  text
+          );
           """,
       "Create pub schema"
     )
@@ -141,4 +146,74 @@ class CommonRepositoryTest {
       Set(RYHMA_TOISESSA),
       hakukohderyhmaOids(List.empty, List.empty, isOphPaakayttaja = true, haut = List(TOINEN_HAKU))
     )
+
+  // ---- Organisaatioiden jälkeläiset (external-rajapinnat) ----
+
+  private val KOULUTUSTOIMIJA = "1.2.246.562.10.00000000000000000501"
+  private val OPPILAITOS      = "1.2.246.562.10.00000000000000000502"
+  private val TOIMIPISTE      = "1.2.246.562.10.00000000000000000503"
+  private val OPPILAITOS_2    = "1.2.246.562.10.00000000000000000504"
+  private val TOIMIPISTE_2    = "1.2.246.562.10.00000000000000000505"
+
+  /**
+   * Koulutustoimija -> oppilaitos -> toimipiste ja sen rinnalla oppilaitos 2 -> toimipiste 2 kuten
+   *  int_organisaatio_rakenne sen rakentaa: transitiivisesti ja rivi myös jokaiselle organisaatiolle itselleen.
+   *  Rakenteessa ei ole tilaa, joten passiiviset organisaatiot ovat mukana kuten muutkin.
+   */
+  private def insertOrganisaatioRakenne(): Unit =
+    Seq(
+      KOULUTUSTOIMIJA -> KOULUTUSTOIMIJA,
+      KOULUTUSTOIMIJA -> OPPILAITOS,
+      KOULUTUSTOIMIJA -> TOIMIPISTE,
+      KOULUTUSTOIMIJA -> OPPILAITOS_2,
+      KOULUTUSTOIMIJA -> TOIMIPISTE_2,
+      OPPILAITOS      -> OPPILAITOS,
+      OPPILAITOS      -> TOIMIPISTE,
+      TOIMIPISTE      -> TOIMIPISTE,
+      OPPILAITOS_2    -> OPPILAITOS_2,
+      OPPILAITOS_2    -> TOIMIPISTE_2,
+      TOIMIPISTE_2    -> TOIMIPISTE_2
+    ).foreach { case (parent, child) =>
+      db.run(
+        sqlu"""INSERT INTO pub.pub_dim_organisaatio_rakenne VALUES ($parent, $child)""",
+        "Insert organisaatio_rakenne"
+      )
+    }
+
+  private def jalkelaiset(oids: String*): Set[String] =
+    db.run(
+      commonRepository.selectOrganisaatioidenJaJalkelaistenOidit(oids.toList),
+      "selectOrganisaatioidenJaJalkelaistenOidit"
+    ).toSet
+
+  @Test
+  def jalkelaisetIncludeTheOrganisaatioAndEveryLevelBelowIt(): Unit = {
+    insertOrganisaatioRakenne()
+    assertEquals(
+      Set(KOULUTUSTOIMIJA, OPPILAITOS, TOIMIPISTE, OPPILAITOS_2, TOIMIPISTE_2),
+      jalkelaiset(KOULUTUSTOIMIJA)
+    )
+    assertEquals(Set(OPPILAITOS, TOIMIPISTE), jalkelaiset(OPPILAITOS))
+    assertEquals(Set(TOIMIPISTE), jalkelaiset(TOIMIPISTE))
+  }
+
+  // Oppilaitoksen jälkeläisissä ei ole saman koulutustoimijan toisen oppilaitoksen toimipistettä.
+  @Test
+  def jalkelaisetDoNotIncludeASiblingBranch(): Unit = {
+    insertOrganisaatioRakenne()
+    assertEquals(Set(OPPILAITOS, TOIMIPISTE), jalkelaiset(OPPILAITOS))
+    assertEquals(Set(OPPILAITOS_2, TOIMIPISTE_2), jalkelaiset(OPPILAITOS_2))
+  }
+
+  @Test
+  def jalkelaisetOfSeveralOrganisaatiotAreUnionedWithoutDuplicates(): Unit = {
+    insertOrganisaatioRakenne()
+    assertEquals(Set(OPPILAITOS, TOIMIPISTE), jalkelaiset(OPPILAITOS, TOIMIPISTE))
+  }
+
+  @Test
+  def jalkelaisetOfUnknownOrganisaatioAreEmpty(): Unit = {
+    insertOrganisaatioRakenne()
+    assertEquals(Set.empty, jalkelaiset("1.2.246.562.10.00000000000000000999"))
+  }
 }
