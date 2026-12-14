@@ -153,7 +153,9 @@ trait ExternalKKHakijatTestUtils {
     luotu: Option[java.time.OffsetDateTime] = Some(MUOKATTU),
     ulkKunta: Option[String] = None,
     poistettu: Option[Boolean] = Some(false),
-    hakemusmaksunTila: Option[String] = None
+    hakemusmaksunTila: Option[String] = None,
+    // Hakemuksen kieli (Atarun lang).
+    kieli: Option[String] = None
   ): Unit = {
     if (insertHenkilo) this.insertHenkilo(oppijanumero)
     if (insertHaku) this.insertHaku(hakuOid)
@@ -191,7 +193,8 @@ trait ExternalKKHakijatTestUtils {
           $luotuStr::timestamptz,
           $ulkKunta,
           $poistettu,
-          $hakemusmaksunTila)""",
+          $hakemusmaksunTila,
+          $kieli)""",
       "Insert test kk-hakemus"
     )
   }
@@ -440,7 +443,8 @@ trait ExternalKKHakijatTestUtils {
               luotu                          timestamp with time zone,
               ulk_kunta                      text,
               poistettu                      boolean,
-              hakemusmaksun_tila             text
+              hakemusmaksun_tila             text,
+              kieli                          text
           );
 
           CREATE TABLE gen.gen_henkilo (

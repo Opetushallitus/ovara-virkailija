@@ -76,6 +76,8 @@ class ExternalKKHakijatRepository(db: ReadOnlyDatabase) extends KKHakijatExtract
             hakemus.kotikunta,
             hakemus.sukupuoli,
             hakemus.asiointikieli,
+            -- Hakemuksen kieli (Atarun lang) asiointikielen varalle.
+            hakemus.kieli,
             coalesce(hakemus.koulutusmarkkinointilupa, false),
             coalesce(hakemus.valintatuloksen_julkaisulupa, false),
             hakemus.jatetty,

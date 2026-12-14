@@ -3092,11 +3092,67 @@ class ExternalKKHakijatControllerTest
 
   @Test
   def asiointikieliEmptyWhenNull(): Unit = {
-    seedMinimalHakija() // insertHakemus default asiointikieli = None
+    seedMinimalHakija() // insertHakemus default asiointikieli = None, kieli = None
 
     get()
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat[0].asiointikieli").value(""))
+  }
+
+  // Ilman asiointikieli-vastausta Suren tapaan hakemuksen kielestä: fi 1, sv 2, en 3. Ilman kieltä tyhjä.
+  // Hakemuksen kieli on toistaiseksi aina fi, sv, en tai puuttuu. Tyhjä arvo on CsvSourcessa null.
+  @ParameterizedTest
+  @CsvSource(
+    Array(
+      "fi, 1",
+      "sv, 2",
+      "en, 3",
+      "  , ''"
+    )
+  )
+  def asiointikieliFallsBackToHakemuksenKieli(kieli: String, expected: String): Unit = {
+    db.run(sqlu"""DROP SCHEMA IF EXISTS gen, pub CASCADE""", "reset for parameterized case")
+    initSchema()
+    insertHakemus(asiointikieli = None, kieli = Option(kieli))
+    insertHakukohde()
+    insertHakutoive()
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].asiointikieli").value(expected))
+
+    val bytes    = getExcel().andExpect(status.isOk).andReturn().getResponse.getContentAsByteArray
+    val workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))
+    try {
+      val cell18 = workbook.getSheetAt(0).getRow(1).getCell(18).getStringCellValue
+      assert(cell18 == expected, s"cell 18 expected [$expected] but was [$cell18]")
+    } finally workbook.close()
+  }
+
+  // Muuta hakemuksen kieltä kuin fi, sv tai en ei toistaiseksi voi olla. Jos sellainen tulee, se näytetään
+  // Suren tapaan muuna kielenä "9".
+  @Test
+  def asiointikieliIsMuuForOtherHakemuksenKieli(): Unit = {
+    initSchema()
+    insertHakemus(asiointikieli = None, kieli = Some("de"))
+    insertHakukohde()
+    insertHakutoive()
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].asiointikieli").value("9"))
+  }
+
+  @Test
+  def asiointikieliAnswerWinsOverHakemuksenKieli(): Unit = {
+    initSchema()
+    insertHakemus(asiointikieli = Some(2), kieli = Some("en"))
+    insertHakukohde()
+    insertHakutoive()
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].asiointikieli").value("2"))
   }
 
   // ---- Syntymäaika ----

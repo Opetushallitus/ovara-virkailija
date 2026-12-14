@@ -31,6 +31,28 @@ private def kotikuntaTaiTuntematon(kotikunta: Option[String]): String =
   kotikunta.filter(k => k.length == 3 && k.forall(_.isDigit)).getOrElse("999")
 
 /**
+ * Asiointikieli on lomakkeen asiointikieli-kysymyksen vastaus. Jos lomakkeella ei ole kysymystä, käytetään
+ *  hakemuksen kieltä (Atarun lang), josta Sure muodostaa asiointikielen aina: fi 1, sv 2, en 3, muu 9
+ *  (KkHakijaService). Ilman kumpaakaan tyhjä.
+ *
+ * TODO: Kun henkilön asiointikieli oppijanumerorekisteristä (ONR) on saatavilla ovarassa, käytetään sitä
+ *  ensimmäisenä varana ennen hakemuksen kieltä. Toistaiseksi sitä ei ole saatavilla.
+ */
+private def asiointikieliTaiHakemuksenKieli(asiointikieli: Option[Int], kieli: Option[String]): String =
+  asiointikieli match {
+    case Some(0) => "9" // Legacy-syyt: vanhassa Suoritusrekisterin rajapinnassa 9 merkitsi kieltä "muu".
+    case Some(n) => n.toString
+    case None    =>
+      kieli.map(_.trim.toLowerCase).filter(_.nonEmpty) match {
+        case Some("fi") => "1"
+        case Some("sv") => "2"
+        case Some("en") => "3"
+        case Some(_)    => "9"
+        case None       => ""
+      }
+  }
+
+/**
  * Suoritusrekisterin (KkHakijaUtil.getLasnaolot) tapaan ilmoittautumistila lukuvuoden syys- ja
  *  kevätlukukaudelle koulutuksen alkamiskauden mukaan. Ilman alkamiskautta ei ilmoittautumisia.
  *  Kevätaloituksen lukuvuosi (v, v) on kopioitu Suresta sellaisenaan.
@@ -439,6 +461,8 @@ case class KKHakijaRow(
   kotikunta: Option[String],
   sukupuoli: Option[Int],
   asiointikieli: Option[Int],
+  // Hakemuksen kieli (Atarun lang), asiointikielen varalle.
+  kieli: Option[String],
   koulutusmarkkinointilupa: Option[Boolean],
   valintatuloksenJulkaisulupa: Option[Boolean],
   jatetty: Option[OffsetDateTime],
@@ -473,11 +497,7 @@ case class KKHakijaRow(
       // Suren tapaan tuntematon äidinkieli on "99".
       aidinkieli = henkilo.aidinkieli.getOrElse("99"),
       syntymaaika = henkilo.syntymaaika.map(_.format(SyntymaaikaFormatter)),
-      asiointikieli = asiointikieli match {
-        case None    => ""
-        case Some(0) => "9" // Legacy-syyt: vanhassa Suoritusrekisterin rajapinnassa 9 merkitsi kieltä "muu".
-        case Some(n) => n.toString
-      },
+      asiointikieli = asiointikieliTaiHakemuksenKieli(asiointikieli, kieli),
       // Sure palauttaa listan aina, tyhjänäkin.
       kansalaisuudet = Some(henkilo.kansalaisuudet.toList),
       turvakielto = henkilo.turvakielto.getOrElse(false),

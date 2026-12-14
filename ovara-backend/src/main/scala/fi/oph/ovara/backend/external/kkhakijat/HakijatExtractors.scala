@@ -26,6 +26,7 @@ class KKHakijatExtractors extends Extractors with GenericOvaraJsonFormats {
     val kotikunta                   = r.nextStringOption()
     val sukupuoli                   = r.nextIntOption()
     val asiointikieli               = r.nextIntOption()
+    val kieli                       = r.nextStringOption()
     val koulutusmarkkinointilupa    = r.nextBooleanOption()
     val valintatuloksenJulkaisulupa = r.nextBooleanOption()
     val jatetty                     = getOffsetDateTime(r)
@@ -69,6 +70,7 @@ class KKHakijatExtractors extends Extractors with GenericOvaraJsonFormats {
       kotikunta = kotikunta,
       sukupuoli = sukupuoli,
       asiointikieli = asiointikieli,
+      kieli = kieli,
       koulutusmarkkinointilupa = koulutusmarkkinointilupa,
       valintatuloksenJulkaisulupa = valintatuloksenJulkaisulupa,
       jatetty = jatetty,
