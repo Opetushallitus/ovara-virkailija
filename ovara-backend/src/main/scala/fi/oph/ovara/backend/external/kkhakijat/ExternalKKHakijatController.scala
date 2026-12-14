@@ -170,23 +170,37 @@ class ExternalKKHakijatController(
 
   @GetMapping(path = Array("kkhakijat"))
   @Operation(
-    summary = "Palauttaa KK-hakijoiden tiedot haun ja hakukohteen, hakukohderyhmän tai organisaation perusteella",
-    description = "Vaatii hakuOid-parametrin sekä vähintään yhden rajaavista parametreista " +
+    summary = "Palauttaa KK-hakijoiden tiedot haun ja hakukohteen, hakukohderyhmän tai organisaation perusteella, " +
+      "tai yhden henkilön tiedot oppijanumeron perusteella",
+    description = "Vaatii hakuOid- ja valintarajaus-parametrit sekä vähintään yhden rajaavista parametreista " +
       "hakukohdeOid, hakukohderyhmaOid tai organisaatioOid. Useampi rajaava parametri leikataan " +
-      "keskenään: hakukohderyhmaOid laajennetaan ryhmään kuuluviksi hakukohteiksi. " +
+      "keskenään. hakukohderyhmaOid laajennetaan ryhmään kuuluviksi haun hakukohteiksi, joten se " +
+      "vaatii aina hakuOidin. " +
       "Vaihtoehtoisesti voi antaa oppijanumero-parametrin, jolla palautetaan yhden henkilön " +
-      "kaikki tiedot kaikista hauista. Tällöin muita parametreja ei tarvita, mutta annettuina ne " +
-      "rajaavat tulosta edelleen (esim. oppijanumero + hakuOid = henkilön tiedot tuossa haussa) " +
+      "tiedot kaikista korkeakouluhauista. Tällöin muita parametreja ei tarvita, mutta annettuina ne " +
+      "rajaavat tulosta edelleen (esim. oppijanumero + hakuOid = henkilön tiedot tuossa haussa), " +
       "ja valintarajaus on oletuksena HAKENEET. Parametriksi kelpaa oppijanumero tai mikä tahansa " +
       "siihen linkitetty henkilö-oid: kaikki henkilön aliakset ja niiden hakemukset palautuvat " +
       "riippumatta siitä, minkä oidin antaa. Oppijanumerohaku vaatii oikeuden kaikkiin tämän " +
-      "rajapinnan tietoihin (rekisterinpitäjä tai OILI-oikeus); muuten vastaus on 403. " +
-      "Tulos rajataan lisäksi käyttäjän oikeuksiin: organisaatio-oikeus kattaa organisaation " +
-      "(ja sen alaorganisaatioiden) järjestämät hakukohteet, hakukohderyhmäoikeus ryhmään " +
-      "kuuluvat hakukohteet. Jos pyynnössä annetaan organisaatioOid, se on katettava " +
-      "organisaatio-oikeuksilla -- hakukohderyhmäoikeuksia ei tällöin huomioida. " +
-      "Palauttaa tyhjän listan, jos hakijoita ei löydy. " +
-      "Vain hakemuspalvelun (Ataru) hakemukset korkeakoulujen yhteishausta palautetaan.",
+      "rajapinnan tietoihin (OPH:n pääkäyttäjä, KK_HAKENEET-oikeus OPH:n organisaatioon tai " +
+      "OILI-oikeus); muuten vastaus on 403. " +
+      "organisaatioOid kattaa organisaation ja kaikkien sen alaorganisaatioiden, myös passiivisten, " +
+      "järjestämät hakukohteet. " +
+      "Tulos rajataan lisäksi käyttäjän oikeuksiin: organisaatio-oikeus kattaa samoin organisaation " +
+      "ja sen alaorganisaatioiden järjestämät hakukohteet, hakukohderyhmäoikeus ryhmään " +
+      "kuuluvat hakukohteet. Jos pyynnössä annetaan organisaatioOid, hakukohderyhmäoikeuksia ei " +
+      "huomioida. Tällöin tulokseen tulevat vain hakutoiveet, joiden järjestyspaikka kuuluu sekä " +
+      "pyydettyyn organisaatioon että käyttäjän organisaatio-oikeuksiin. " +
+      "Valintarajaus HAKENEET palauttaa kaikki hakutoiveet. HYVAKSYTYT palauttaa hakutoiveet, " +
+      "joiden valinnanTila on HYVAKSYTTY, HARKINNANVARAISESTI_HYVAKSYTTY tai VARASIJALTA_HYVAKSYTTY, " +
+      "ja VASTAANOTTANEET hakutoiveet, joiden vastaanottotieto on VASTAANOTTANUT_SITOVASTI tai " +
+      "EHDOLLISESTI_VASTAANOTTANUT. Rajaus käyttää samoja tiloja kuin vastaus. " +
+      "Hakijan hakemukset-listassa ovat vain ne hakutoiveet, jotka täyttävät kaikki rajaukset ja " +
+      "käyttäjän oikeudet. Hakija, jolla tällaisia ei ole, jätetään pois. Tyhjä lista palautetaan, " +
+      "jos hakijoita ei löydy tai käyttäjän oikeudet eivät kata yhtään hakutoivetta. " +
+      "Vain hakemuspalvelun (Ataru) hakemukset palautetaan, kaikista korkeakouluhauista (haun " +
+      "kohdejoukko korkeakoulutus) eikä vain yhteishausta. Passivoituja hakemuksia ja hakemuksia, " +
+      "joiden hakemusmaksu on maksamatta, ei palauteta.",
     responses = Array(
       new ApiResponse(responseCode = "200", description = "Hakijoiden tiedot."),
       new ApiResponse(
