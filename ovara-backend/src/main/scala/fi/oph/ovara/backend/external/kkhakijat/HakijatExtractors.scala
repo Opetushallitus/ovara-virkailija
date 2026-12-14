@@ -101,6 +101,7 @@ class KKHakijatExtractors extends Extractors with GenericOvaraJsonFormats {
       valinnanAikaleima = getOffsetDateTime(r),
       pisteet = r.nextDoubleOption(),
       ehdollisestiHyvaksyttavissa = r.nextBooleanOption(),
+      ehtoKoodi = r.nextStringOption(),
       ehtoFI = r.nextStringOption(),
       ehtoSV = r.nextStringOption(),
       ehtoEN = r.nextStringOption(),

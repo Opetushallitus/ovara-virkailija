@@ -148,12 +148,12 @@ class ExternalKKHakijatRepository(db: ReadOnlyDatabase) extends KKHakijatExtract
           WITH merkitseva_jono_yleinen AS (
             SELECT hakemus_oid, hakukohde_oid, valinnan_tila, hyvaksyttyjajulkaistu, valintatapajono_id,
                    julkaistavissa, hyvaksytty_harkinnanvaraisesti, pisteet, ehdollisesti_hyvaksyttavissa,
-                   ehdollisen_hyvaksymisen_ehto_fi, ehdollisen_hyvaksymisen_ehto_sv,
+                   ehdollisen_hyvaksymisen_ehto_koodi, ehdollisen_hyvaksymisen_ehto_fi, ehdollisen_hyvaksymisen_ehto_sv,
                    ehdollisen_hyvaksymisen_ehto_en, ei_varasijatayttoa
             FROM (
               SELECT vr.hakemus_oid, vr.hakukohde_oid, vr.valinnan_tila, vr.hyvaksyttyjajulkaistu,
                      vr.valintatapajono_id, vr.julkaistavissa, vr.hyvaksytty_harkinnanvaraisesti,
-                     vr.pisteet, vr.ehdollisesti_hyvaksyttavissa,
+                     vr.pisteet, vr.ehdollisesti_hyvaksyttavissa, vr.ehdollisen_hyvaksymisen_ehto_koodi,
                      vr.ehdollisen_hyvaksymisen_ehto_fi, vr.ehdollisen_hyvaksymisen_ehto_sv,
                      vr.ehdollisen_hyvaksymisen_ehto_en, vrj.ei_varasijatayttoa,
                 ROW_NUMBER() OVER (
@@ -212,6 +212,7 @@ class ExternalKKHakijatRepository(db: ReadOnlyDatabase) extends KKHakijatExtract
             merk_y.hyvaksyttyjajulkaistu           AS vr_valinnan_aikaleima,
             merk_y.pisteet                         AS pisteet,
             merk_y.ehdollisesti_hyvaksyttavissa    AS ehdollisesti_hyvaksyttavissa,
+            merk_y.ehdollisen_hyvaksymisen_ehto_koodi AS ehto_koodi,
             merk_y.ehdollisen_hyvaksymisen_ehto_fi AS ehto_fi,
             merk_y.ehdollisen_hyvaksymisen_ehto_sv AS ehto_sv,
             merk_y.ehdollisen_hyvaksymisen_ehto_en AS ehto_en,

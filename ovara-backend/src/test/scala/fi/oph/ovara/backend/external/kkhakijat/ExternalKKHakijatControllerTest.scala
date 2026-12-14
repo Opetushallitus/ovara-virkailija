@@ -1725,6 +1725,7 @@ class ExternalKKHakijatControllerTest
     insertValintarekisteri(
       valinnanTila = Some("HYVAKSYTTY"),
       ehdollistiHyvaksyttavissa = Some(true),
+      ehtoKoodi = Some("lvm"),
       ehdollistiHyvaksyttavissaEhtoFi = Some("Ehto FI"),
       ehdollistiHyvaksyttavissaEhtoSv = Some("Ehto SV"),
       ehdollistiHyvaksyttavissaEhtoEn = Some("Ehto EN")
@@ -1733,6 +1734,7 @@ class ExternalKKHakijatControllerTest
     get()
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehdollisestiHyvaksyttavissa").value(true))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehtoKoodi").value("lvm"))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehtoFI").value("Ehto FI"))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehtoSV").value("Ehto SV"))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehtoEN").value("Ehto EN"))
@@ -1755,13 +1757,15 @@ class ExternalKKHakijatControllerTest
       valinnanTila = Some("HYVAKSYTTY"),
       julkaistavissa = Some(false),
       ehdollistiHyvaksyttavissa = Some(true),
+      ehtoKoodi = Some("lvm"),
       ehdollistiHyvaksyttavissaEhtoFi = Some("Ehto FI")
     )
 
-    // VTS:n tapaan julkaisemattomalle ei ehdollista hyväksyntää, mutta ehtoteksti näytetään.
+    // VTS:n tapaan julkaisemattomalle ei ehdollista hyväksyntää, mutta ehdon koodi ja teksti näytetään.
     get()
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehdollisestiHyvaksyttavissa").value(false))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehtoKoodi").value("lvm"))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehtoFI").value("Ehto FI"))
   }
 
@@ -1776,6 +1780,7 @@ class ExternalKKHakijatControllerTest
     get()
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehdollisestiHyvaksyttavissa").value(false))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehtoKoodi").doesNotExist())
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehtoFI").doesNotExist())
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehtoSV").doesNotExist())
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehtoEN").doesNotExist())
@@ -1789,6 +1794,7 @@ class ExternalKKHakijatControllerTest
       valinnanTila = Some("HYVAKSYTTY"),
       pisteet = Some(BigDecimal("90")),
       ehdollistiHyvaksyttavissa = Some(true),
+      ehtoKoodi = Some("winner-koodi"),
       ehdollistiHyvaksyttavissaEhtoFi = Some("winner-fi")
     )
     insertValintarekisteri(
@@ -1796,11 +1802,13 @@ class ExternalKKHakijatControllerTest
       valinnanTila = Some("VARALLA"),
       pisteet = Some(BigDecimal("99")),
       ehdollistiHyvaksyttavissa = Some(false),
+      ehtoKoodi = Some("loser-koodi"),
       ehdollistiHyvaksyttavissaEhtoFi = Some("loser-fi")
     )
 
     get()
       .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehtoKoodi").value("winner-koodi"))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hyvaksymisenEhto.ehtoFI").value("winner-fi"))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].pisteet").value(90))
   }
@@ -3972,6 +3980,7 @@ class ExternalKKHakijatControllerTest
       hyvaksyttyjajulkaistu = Some(TS_HYVAKSYTTY),
       pisteet = Some(BigDecimal("82.5")),
       ehdollistiHyvaksyttavissa = Some(true),
+      ehtoKoodi = Some("lvm"),
       ehdollistiHyvaksyttavissaEhtoFi = Some("Ehto FI"),
       ehdollistiHyvaksyttavissaEhtoSv = Some("Ehto SV"),
       ehdollistiHyvaksyttavissaEhtoEn = Some("Ehto EN")
@@ -4036,7 +4045,7 @@ class ExternalKKHakijatControllerTest
         35 -> VALINTATIETO,
         36 -> "2025-10-01T12:00:00",
         37 -> "82.5",
-        38 -> "HyvaksymisenEhto(X,,Ehto FI,Ehto SV,Ehto EN)",
+        38 -> "HyvaksymisenEhto(X,lvm,Ehto FI,Ehto SV,Ehto EN)",
         39 -> "Yhteispisteet",
         40 -> "Yhteispistejono",
         41 -> VASTAANOTTOTIETO,

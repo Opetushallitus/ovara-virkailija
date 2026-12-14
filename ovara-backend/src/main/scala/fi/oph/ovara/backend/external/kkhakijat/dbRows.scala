@@ -517,6 +517,7 @@ case class KKHakemusRow(
   valinnanAikaleima: Option[OffsetDateTime],
   pisteet: Option[Double],
   ehdollisestiHyvaksyttavissa: Option[Boolean],
+  ehtoKoodi: Option[String],
   ehtoFI: Option[String],
   ehtoSV: Option[String],
   ehtoEN: Option[String],
@@ -610,11 +611,12 @@ case class KKHakemusRow(
       hakukohdeKkId = hakukohdeKkId,
       // VTS ei näytä julkaisemattoman tuloksen pisteitä eikä ehdollista hyväksyntää; ehtotekstit se näyttää.
       pisteet = pisteet.filter(_ => tila.julkaistu),
-      // Sure palauttaa ehdon aina; ilman julkaistua tietoa ehdollisesti hyväksyttävissä on false.
+      // Sure palauttaa ehdon aina; ilman julkaistua tietoa ehdollisesti hyväksyttävissä on false. Koodin ja tekstit
+      // VTS näyttää julkaisemattomallekin (Hakemuksentulos.toKesken).
       hyvaksymisenEhto = Some(
         HyvaksymisenEhto(
           ehdollisestiHyvaksyttavissa = tila.julkaistu && ehdollisestiHyvaksyttavissa.getOrElse(false),
-          ehtoKoodi = None,
+          ehtoKoodi = ehtoKoodi,
           ehtoFI = ehtoFI,
           ehtoSV = ehtoSV,
           ehtoEN = ehtoEN
