@@ -1424,12 +1424,14 @@ class ExternalKKHakijatControllerTest
   }
 
   // ---- HakukohdeKkId ----
+  // Suren tapaan hakukohteen ulkoinen tunniste (kouta-hakukohteen externalId), ei koulutuksen.
 
   @Test
-  def hakukohdeKkIdPopulatedFromKoulutus(): Unit = {
-    seedMinimalHakija()
-    insertToteutus()
-    insertKoulutus(ulkoinenTunniste = Some("TKID-1"))
+  def hakukohdeKkIdPopulatedFromHakukohde(): Unit = {
+    initSchema()
+    insertHakemus()
+    insertHakukohde(ulkoinenTunniste = Some("TKID-1")) // toteutus- ja koulutusrivejä ei tarvita
+    insertHakutoive()
 
     get()
       .andExpect(status.isOk)
@@ -1437,9 +1439,8 @@ class ExternalKKHakijatControllerTest
   }
 
   @Test
-  def hakukohdeKkIdNullWhenKoulutusRowMissing(): Unit = {
-    seedMinimalHakija()
-    insertToteutus() // no matching gen_koulutus row
+  def hakukohdeKkIdNullWhenHakukohteenUlkoinenTunnisteIsNull(): Unit = {
+    seedMinimalHakija() // insertHakukohde default ulkoinenTunniste = None
 
     get()
       .andExpect(status.isOk)
@@ -1447,36 +1448,40 @@ class ExternalKKHakijatControllerTest
   }
 
   @Test
-  def hakukohdeKkIdNullWhenToteutusRowMissing(): Unit = {
-    seedMinimalHakija() // no toteutus row; hakukohde.toteutus_oid dangles
-
-    get()
-      .andExpect(status.isOk)
-      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohdeKkId").doesNotExist())
-  }
-
-  @Test
-  def hakukohdeKkIdNullWhenUlkoinenTunnisteIsNull(): Unit = {
+  def hakukohdeKkIdNotTakenFromKoulutus(): Unit = {
     seedMinimalHakija()
     insertToteutus()
-    insertKoulutus(ulkoinenTunniste = None)
+    insertKoulutus(ulkoinenTunniste = Some("KOULUTUS-ID"))
 
     get()
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohdeKkId").doesNotExist())
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].kkKoulutusId").doesNotExist())
   }
 
   @Test
-  def hakukohdeKkIdPerHakemusDiffers(): Unit = {
-    val toteutusOid2 = "1.2.246.562.17.99999999999999999999"
-    val koulutusOid2 = "1.2.246.562.13.99999999999999999999"
-    seedMinimalHakija()
-    insertHakukohde(hakukohdeOid = HAKUKOHDE_OID_2, toteutusOid = toteutusOid2)
+  def hakukohdeKkIdFromHakukohdeWhenKoulutusHasOtherId(): Unit = {
+    initSchema()
+    insertHakemus()
+    insertHakukohde(ulkoinenTunniste = Some("HAKUKOHDE-ID"))
+    insertHakutoive()
+    insertToteutus()
+    insertKoulutus(ulkoinenTunniste = Some("KOULUTUS-ID"))
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohdeKkId").value("HAKUKOHDE-ID"))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].kkKoulutusId").doesNotExist())
+  }
+
+  @Test
+  def hakukohdeKkIdPerHakutoiveDiffers(): Unit = {
+    initSchema()
+    insertHakemus()
+    insertHakukohde(ulkoinenTunniste = Some("TKID-A"))
+    insertHakukohde(hakukohdeOid = HAKUKOHDE_OID_2, ulkoinenTunniste = Some("TKID-B"))
+    insertHakutoive()
     insertHakutoive(hakukohdeOid = HAKUKOHDE_OID_2, hakutoivenumero = 2)
-    insertToteutus(toteutusOid = TOTEUTUS_OID, koulutusOid = KOULUTUS_OID)
-    insertToteutus(toteutusOid = toteutusOid2, koulutusOid = koulutusOid2)
-    insertKoulutus(koulutusOid = KOULUTUS_OID, ulkoinenTunniste = Some("TKID-A"))
-    insertKoulutus(koulutusOid = koulutusOid2, ulkoinenTunniste = Some("TKID-B"))
 
     get(hakukohdeOid = None, organisaatioOid = Some(ORGANISAATIO_OID))
       .andExpect(status.isOk)
@@ -2807,6 +2812,7 @@ class ExternalKKHakijatControllerTest
 
   // ---- HakukohteenKoulutukset ----
 
+  // Koulutuksella on ulkoinen tunniste, mutta Suren tapaan kkKoulutusId jää tyhjäksi.
   @Test
   def hakukohteenKoulutuksetSingleKoodi(): Unit = {
     seedMinimalHakija()
@@ -2822,7 +2828,7 @@ class ExternalKKHakijatControllerTest
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset", hasSize[Any](1)))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].komoOid").value(KOULUTUS_OID))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].tkKoulutuskoodi").value("331101"))
-      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].kkKoulutusId").value("672301"))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].kkKoulutusId").doesNotExist())
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].koulutuksenAlkamisvuosi").value(2026))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].koulutuksenAlkamiskausi").value("S"))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].johtaaTutkintoon").value(true))
@@ -2846,8 +2852,8 @@ class ExternalKKHakijatControllerTest
       // Shared sub-fields
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].komoOid").value(KOULUTUS_OID))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[1].komoOid").value(KOULUTUS_OID))
-      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].kkKoulutusId").value("672301"))
-      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[1].kkKoulutusId").value("672301"))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].kkKoulutusId").doesNotExist())
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[1].kkKoulutusId").doesNotExist())
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].koulutuksenAlkamisvuosi").value(2026))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[1].koulutuksenAlkamisvuosi").value(2026))
   }
@@ -2876,7 +2882,7 @@ class ExternalKKHakijatControllerTest
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset", hasSize[Any](1)))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].komoOid").value(KOULUTUS_OID))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].tkKoulutuskoodi").doesNotExist())
-      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].kkKoulutusId").value("672301"))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].kkKoulutusId").doesNotExist())
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].koulutuksenAlkamisvuosi").value(2026))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].koulutuksenAlkamiskausi").value("S"))
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakukohteenKoulutukset[0].johtaaTutkintoon").value(true))
@@ -4046,9 +4052,9 @@ class ExternalKKHakijatControllerTest
       insertHenkilo = false,
       asiointikieli = Some(1),
       pohjakoulutusKkLomake = Some("""["pohjakoulutus_yo", "pohjakoulutus_kk"]""")
-    ) // → cell 18 = "1", cell 43 = "pohjakoulutus_yo,pohjakoulutus_kk"
-    insertHakukohde()
-    insertHakutoive(ensikertalainen = Some(true)) // → cell 23 = "X"
+    )                                                  // → cell 18 = "1", cell 43 = "pohjakoulutus_yo,pohjakoulutus_kk"
+    insertHakukohde(ulkoinenTunniste = Some("TKID-1")) // → cell 32 = "TKID-1"
+    insertHakutoive(ensikertalainen = Some(true))      // → cell 23 = "X"
     insertValintarekisteri(
       maksunTila = Some("MAKSETTU"),
       valinnanTila = Some(VALINTATIETO),
@@ -4063,10 +4069,9 @@ class ExternalKKHakijatControllerTest
     insertYlioppilas(onYlioppilas = true, valmistumisVuosi = Some(2024)) // → cell 21 = "X", cell 22 = "2024"
     insertToteutus(koulutuksenAlkamisvuosi = Some(2026), koulutuksenAlkamiskausiuri = Some("kausi_s#1"))
     insertKoulutus(
-      ulkoinenTunniste = Some("TKID-1"),
       koulutuksetKoodiuri = Some("""["koulutus_331101#12"]"""),
       johtaaTutkintoon = Some(true)
-    ) // → cell 32 = "TKID-1", cell 48 = Koulutus(...)
+    ) // → cell 48 = Koulutus(...), kkKoulutusId tyhjä
     insertValintaperusteValintatapajono(
       valintatapajonoTyyppi = Some("valintatapajono_yp"),
       valintatapajonoNimi = Some("Yhteispistejono")
@@ -4129,7 +4134,7 @@ class ExternalKKHakijatControllerTest
         44 -> "X",
         45 -> "CONDITIONALLY_ELIGIBLE",
         47 -> "REQUIRED",
-        48 -> s"Koulutus($KOULUTUS_OID,331101,TKID-1,2026,S,true)"
+        48 -> s"Koulutus($KOULUTUS_OID,331101,,2026,S,true)"
       )
       expectedCells.foreach { case (idx, value) =>
         assert(
@@ -4163,8 +4168,9 @@ class ExternalKKHakijatControllerTest
     val workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))
     try {
       val dataRow = workbook.getSheetAt(0).getRow(1)
-      assert(dataRow.getCell(48).getStringCellValue == s"Koulutus($KOULUTUS_OID,331101,TKID-1,2026,S,true)")
-      assert(dataRow.getCell(49).getStringCellValue == s"Koulutus($KOULUTUS_OID,671101,TKID-1,2026,S,true)")
+      // Koulutuksen ulkoinen tunniste ei näy: Suren tapaan kkKoulutusId on tyhjä.
+      assert(dataRow.getCell(48).getStringCellValue == s"Koulutus($KOULUTUS_OID,331101,,2026,S,true)")
+      assert(dataRow.getCell(49).getStringCellValue == s"Koulutus($KOULUTUS_OID,671101,,2026,S,true)")
       Seq(50, 51, 52, 53).foreach { idx =>
         assert(
           dataRow.getCell(idx).getStringCellValue == "",

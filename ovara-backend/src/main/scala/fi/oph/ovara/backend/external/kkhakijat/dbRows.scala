@@ -654,7 +654,8 @@ case class KKHakemusRow(
           KkHakukohteenkoulutus(
             komoOid = oid,
             koulutusKoodi = koodi,
-            kkKoulutusId = hakukohdeKkId,
+            // Sure ei täytä tätä kouta-hakukohteille (KoutaInternalActor.toHakukohteenKoulutus).
+            kkKoulutusId = None,
             koulutuksenAlkamisvuosi = alkamiskausi.map(_.vuosi),
             koulutuksenAlkamiskausi = alkamiskausi.map(_.kausi),
             johtaaTutkintoon = johtaaTutkintoon

@@ -207,7 +207,8 @@ class ExternalKKHakijatRepository(db: ReadOnlyDatabase) extends KKHakijatExtract
                 AND vr.maksun_tila IS NOT NULL
                 AND vr.maksun_tila <> ''
               LIMIT 1) AS lukuvuosimaksu,
-            k.ulkoinen_tunniste AS hakukohde_kk_id,
+            -- Suren tapaan hakukohteen ulkoinen tunniste (kouta-hakukohteen externalId), ei koulutuksen.
+            hk.ulkoinen_tunniste AS hakukohde_kk_id,
             k.koulutus_oid,
             k.koulutukset_koodiuri,
             k.johtaa_tutkintoon,

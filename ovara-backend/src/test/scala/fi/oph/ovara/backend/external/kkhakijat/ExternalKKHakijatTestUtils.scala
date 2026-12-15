@@ -213,7 +213,9 @@ trait ExternalKKHakijatTestUtils {
     koulutuksenAlkamisvuosi: Option[Int] = None,
     koulutuksenAlkamiskausiuri: Option[String] = None,
     tila: Option[String] = Some("julkaistu"),
-    koulutuksenAlkamispaivamaara: Option[java.time.OffsetDateTime] = None
+    koulutuksenAlkamispaivamaara: Option[java.time.OffsetDateTime] = None,
+    // Kouta-hakukohteen externalId, rajapinnan hakukohdeKkId.
+    ulkoinenTunniste: Option[String] = None
   ): Unit = {
     val alkamispaivamaaraStr = koulutuksenAlkamispaivamaara.map(_.format(SECONDS_TZ_FORMATTER))
     db.run(
@@ -225,7 +227,8 @@ trait ExternalKKHakijatTestUtils {
           $koulutuksenAlkamisvuosi,
           $koulutuksenAlkamiskausiuri,
           $tila,
-          $alkamispaivamaaraStr::timestamptz)""",
+          $alkamispaivamaaraStr::timestamptz,
+          $ulkoinenTunniste)""",
       "Insert test kk-hakukohde"
     )
   }
@@ -501,7 +504,8 @@ trait ExternalKKHakijatTestUtils {
               koulutuksen_alkamisvuosi integer,
               koulutuksen_alkamiskausiuri text,
               tila text,
-              koulutuksen_alkamispaivamaara timestamp with time zone
+              koulutuksen_alkamispaivamaara timestamp with time zone,
+              ulkoinen_tunniste text
           );
 
           CREATE TABLE gen.gen_toteutus(
