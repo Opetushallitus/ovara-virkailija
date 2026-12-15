@@ -31,7 +31,7 @@ case class KayttooikeusScopeKK(
 
   /**
    * Oikeus kaikkiin tämän rajapinnan tietoihin ilman organisaatio- tai ryhmärajausta. Tällä
-   * oikeudella saa myös hakea yksittäisen henkilön tiedot oppijanumerolla.
+   * oikeudella oppijanumerohaku palauttaa henkilön kaikki hakutoiveet.
    *
    * Joko rekisterinpitäjällä eli OPH-pääkäyttäjällä, tai erillisellä "kaikki KK-hakijat"
    * -oikeudella (OILI). Tämä on ainoa paikka jossa nämä yhdistetään -- kutsupaikkoja on useita
