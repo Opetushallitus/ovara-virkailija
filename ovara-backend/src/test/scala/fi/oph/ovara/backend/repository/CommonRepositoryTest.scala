@@ -147,6 +147,34 @@ class CommonRepositoryTest {
       hakukohderyhmaOids(List.empty, List.empty, isOphPaakayttaja = true, haut = List(TOINEN_HAKU))
     )
 
+  // ---- Hakukohderyhmien laajennus hakukohteiksi (external-rajapinnat) ----
+
+  private def ryhmienHakukohteet(ryhmat: Set[String], haut: Set[String]): Set[(String, String)] =
+    db.run(
+      commonRepository.selectHakukohderyhmienHakukohdeOids(ryhmat, haut),
+      "selectHakukohderyhmienHakukohdeOids"
+    ).toSet
+
+  @Test
+  def ryhmienHakukohteetAreReturnedPerRyhma(): Unit =
+    assertEquals(
+      Set(RYHMA_A -> "hk-a", RYHMA_B -> "hk-b"),
+      ryhmienHakukohteet(Set(RYHMA_A, RYHMA_B), Set(HAKU_OID))
+    )
+
+  // Ryhmän jäsenyys on hakukohtaista: muiden hakujen hakukohteet eivät tule mukaan.
+  @Test
+  def ryhmienHakukohteetAreLimitedToGivenHaut(): Unit = {
+    assertEquals(
+      Set(RYHMA_A -> "hk-a"),
+      ryhmienHakukohteet(Set(RYHMA_A, RYHMA_TOISESSA), Set(HAKU_OID))
+    )
+    assertEquals(
+      Set(RYHMA_A -> "hk-a", RYHMA_TOISESSA -> "hk-c"),
+      ryhmienHakukohteet(Set(RYHMA_A, RYHMA_TOISESSA), Set(HAKU_OID, TOINEN_HAKU))
+    )
+  }
+
   // ---- Organisaatioiden jälkeläiset (external-rajapinnat) ----
 
   private val KOULUTUSTOIMIJA = "1.2.246.562.10.00000000000000000501"

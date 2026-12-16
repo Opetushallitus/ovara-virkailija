@@ -303,7 +303,7 @@ class ExternalKKHakijatControllerTest
       .andExpect(jsonPath("$.hakijat", hasSize[Any](0)))
     // Ilman oideja ei ole myöskään ryhmäoikeuksia laajennettavaksi. Stubbaamaton laajennus
     // palauttaisi nullin ja päätyisi 500:aan, joten varmistetaan ettei sitä kutsuta lainkaan.
-    verify(commonService, never()).getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    verify(commonService, never()).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
   }
 
   @Test
@@ -384,7 +384,7 @@ class ExternalKKHakijatControllerTest
     get(hakukohdeOid = None, organisaatioOid = Some(ORGANISAATIO_OID_2))
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat", hasSize[Any](0)))
-    verify(commonService, never()).getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    verify(commonService, never()).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
   }
 
   @Test
@@ -423,7 +423,7 @@ class ExternalKKHakijatControllerTest
       .andExpect(jsonPath("$.hakijat[0].oppijanumero").value(OPPIJANUMERO))
     // Pelkkä rivimäärä ei erottaisi tätä suppressoinnin poistamisesta, koska orgB:n rivi
     // karsiutuu jo organisaatioparametrilla. Ryhmälaajennuksen kutsumattomuus erottaa.
-    verify(commonService, never()).getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    verify(commonService, never()).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
   }
 
   @Test
@@ -460,7 +460,7 @@ class ExternalKKHakijatControllerTest
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat", hasSize[Any](1)))
       .andExpect(jsonPath("$.hakijat[0].oppijanumero").value(OPPIJANUMERO_B))
-    verify(commonService, never()).getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    verify(commonService, never()).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
   }
 
   @Test
@@ -524,7 +524,7 @@ class ExternalKKHakijatControllerTest
     get(hakukohdeOid = Some(HAKUKOHDE_OID))
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat", hasSize[Any](0)))
-    verify(commonService, never()).getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    verify(commonService, never()).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
   }
 
   private val OPPIJANUMERO_B = "1.2.246.562.24.00000000020"

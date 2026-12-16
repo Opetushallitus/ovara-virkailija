@@ -469,17 +469,25 @@ class CommonService(commonRepository: CommonRepository, userService: UserService
     ).toList
 
   /**
-   * Laajentaa hakukohderyhmän siihen kuuluviksi hakukohde-oideiksi annetussa haussa.
-   * Tarkoitettu external-rajapinnoille, joiden kyselyt eivät pääse hakukohderyhmätietoon
-   * käsiksi (ryhmätiedot ovat vain pub-skeemassa). Ei rajaa käyttöoikeuksilla -- rivitason
-   * käyttöoikeustarkistus tehdään kutsuvassa palvelussa järjestyspaikan perusteella.
+   * Laajentaa hakukohderyhmät niihin kuuluviksi hakukohde-oideiksi annetuissa hauissa yhdellä
+   * kyselyllä. Palauttaa ryhmäkohtaiset hakukohteet; ryhmä, jolla ei ole hakukohteita annetuissa
+   * hauissa, puuttuu tuloksesta. Tarkoitettu external-rajapinnoille, joiden kyselyt eivät pääse
+   * hakukohderyhmätietoon käsiksi (ryhmätiedot ovat vain pub-skeemassa). Ei rajaa
+   * käyttöoikeuksilla -- rivitason käyttöoikeustarkistus tehdään kutsuvassa palvelussa.
    */
-  def getHakukohderyhmanHakukohdeOids(hakukohderyhmaOid: String, hakuOid: String): List[String] = {
-    db.run(
-      commonRepository.selectHakukohderyhmanHakukohdeOids(hakukohderyhmaOid, hakuOid),
-      "selectHakukohderyhmanHakukohdeOids"
-    ).toList
-  }
+  def getHakukohderyhmienHakukohdeOids(
+    hakukohderyhmaOids: Set[String],
+    hakuOids: Set[String]
+  ): Map[String, Set[String]] =
+    if (hakukohderyhmaOids.isEmpty || hakuOids.isEmpty) Map.empty
+    else
+      db.run(
+        commonRepository.selectHakukohderyhmienHakukohdeOids(hakukohderyhmaOids, hakuOids),
+        "selectHakukohderyhmienHakukohdeOids"
+      ).groupMap(_._1)(_._2)
+        .view
+        .mapValues(_.toSet)
+        .toMap
 
   def getAllowedOrgOidsFromOrgSelection(
     kayttooikeusOrganisaatioOids: List[String],
