@@ -202,19 +202,19 @@ class CommonRepository extends Extractors {
   }
 
   /**
-   * Hakukohderyhmään kuuluvat hakukohde-oidit annetussa haussa. Käytetään external-rajapinnoissa,
-   * joiden kyselyt kohdistuvat gen-skeemaan, jossa ei ole hakukohderyhmätietoa lainkaan:
-   * ryhmä laajennetaan hakukohde-oideiksi ennen varsinaista kyselyä.
+   * Hakukohderyhmiin kuuluvat hakukohde-oidit annetuissa hauissa (ryhmä, hakukohde) -pareina. Käytetään
+   * external-rajapinnoissa, joiden kyselyt kohdistuvat gen-skeemaan, jossa ei ole hakukohderyhmätietoa
+   * lainkaan: ryhmät laajennetaan hakukohde-oideiksi yhdellä kyselyllä.
    */
-  def selectHakukohderyhmanHakukohdeOids(
-    hakukohderyhmaOid: String,
-    hakuOid: String
-  ): SqlStreamingAction[Vector[String], String, Effect] = {
-    val query = sql"""SELECT DISTINCT hkr_hk.hakukohde_oid
+  def selectHakukohderyhmienHakukohdeOids(
+    hakukohderyhmaOids: Iterable[String],
+    hakuOids: Iterable[String]
+  ): SqlStreamingAction[Vector[(String, String)], (String, String), Effect] = {
+    val query = sql"""SELECT DISTINCT hkr_hk.hakukohderyhma_oid, hkr_hk.hakukohde_oid
           FROM pub.pub_dim_hakukohderyhma_ja_hakukohteet hkr_hk
-          WHERE hkr_hk.hakukohderyhma_oid = $hakukohderyhmaOid
-          AND hkr_hk.haku_oid = $hakuOid""".as[String]
-    LOG.debug(s"selectHakukohderyhmanHakukohdeOids: ${query.statements.head}")
+          WHERE hkr_hk.hakukohderyhma_oid IN (#${RepositoryUtils.makeListOfValuesQueryStr(hakukohderyhmaOids)})
+          AND hkr_hk.haku_oid IN (#${RepositoryUtils.makeListOfValuesQueryStr(hakuOids)})""".as[(String, String)]
+    LOG.debug(s"selectHakukohderyhmienHakukohdeOids: ${query.statements.head}")
     query
   }
 
@@ -309,6 +309,15 @@ class CommonRepository extends Extractors {
             INNER JOIN pub.pub_dim_organisaatio org
             ON org.organisaatio_oid = x.child_oid""".as[OrganisaatioParentChild]
   }
+
+  // Organisaatiot ja kaikki niiden alaorganisaatiot tilasta ja tyypistä riippumatta. Rakenne on valmiiksi
+  // transitiivinen ja sisältää myös rivin jokaiselle organisaatiolle itselleen (int_organisaatio_rakenne).
+  def selectOrganisaatioidenJaJalkelaistenOidit(
+    organisaatioOids: List[String]
+  ): SqlStreamingAction[Vector[String], String, Effect] =
+    sql"""SELECT DISTINCT child_oid
+          FROM pub.pub_dim_organisaatio_rakenne
+          WHERE parent_oid IN (#${RepositoryUtils.makeListOfValuesQueryStr(organisaatioOids)})""".as[String]
 
   val selectOrganisaatioHierarkiaSql =
     """SELECT organisaatio_oid,

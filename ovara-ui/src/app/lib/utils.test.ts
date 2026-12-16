@@ -16,7 +16,6 @@ import {
   findOrganisaatio,
   buildTiedonsiirtoParams,
   buildKkHakijatTiedonsiirtoParams,
-  hasKkHakijatKaikkiTiedotRight,
 } from './utils';
 import {
   KK_RAPORTIT,
@@ -1114,59 +1113,5 @@ describe('buildKkHakijatTiedonsiirtoParams', () => {
         oppijanumero: '   ',
       }),
     ).toEqual('');
-  });
-});
-
-describe('hasKkHakijatKaikkiTiedotRight', () => {
-  const OPH_OID = '1.2.246.562.10.00000000001';
-
-  test('should grant the right to an OPH paakayttaja', () => {
-    expect(
-      hasKkHakijatKaikkiTiedotRight([
-        'ROLE_APP_OVARA-VIRKAILIJA_OPH_PAAKAYTTAJA',
-      ]),
-    ).toBe(true);
-  });
-
-  test('should grant the right when KK_HAKENEET is granted on the OPH organisaatio', () => {
-    expect(
-      hasKkHakijatKaikkiTiedotRight([
-        `ROLE_APP_OVARA-VIRKAILIJA_KK_HAKENEET_${OPH_OID}`,
-      ]),
-    ).toBe(true);
-  });
-
-  // Suffiksiton rooli ei kerro mille organisaatiolle oikeus on myönnetty.
-  test('should not grant the right for a bare KK_HAKENEET role', () => {
-    expect(
-      hasKkHakijatKaikkiTiedotRight(['ROLE_APP_OVARA-VIRKAILIJA_KK_HAKENEET']),
-    ).toBe(false);
-  });
-
-  test('should not grant the right for KK_HAKENEET on some other organisaatio', () => {
-    expect(
-      hasKkHakijatKaikkiTiedotRight([
-        'ROLE_APP_OVARA-VIRKAILIJA_KK_HAKENEET_1.2.246.562.10.00000000000000000586',
-      ]),
-    ).toBe(false);
-  });
-
-  test('should grant the right for a bare OILI role', () => {
-    expect(
-      hasKkHakijatKaikkiTiedotRight(['ROLE_APP_OVARA-VIRKAILIJA_OILI']),
-    ).toBe(true);
-  });
-
-  // OILI on täysi oikeus riippumatta siitä mille organisaatiolle se on myönnetty.
-  test('should grant the right for OILI granted on any organisaatio', () => {
-    expect(
-      hasKkHakijatKaikkiTiedotRight([
-        'ROLE_APP_OVARA-VIRKAILIJA_OILI_1.2.246.562.10.00000000000000000586',
-      ]),
-    ).toBe(true);
-  });
-
-  test('should not grant the right when authorities are missing', () => {
-    expect(hasKkHakijatKaikkiTiedotRight(undefined)).toBe(false);
   });
 });

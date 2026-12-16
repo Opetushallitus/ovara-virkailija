@@ -18,7 +18,6 @@ import { useAuthorizedUser } from '@/app/components/providers/authorized-user-pr
 import { OvaraTextInput } from '@/app/components/form/OvaraTextInput';
 import {
   buildKkHakijatTiedonsiirtoParams,
-  hasKkHakijatKaikkiTiedotRight,
   hasOvaraKkHakeneetRole,
 } from '@/app/lib/utils';
 import { useKkHakijatTiedonsiirtoSearchParams } from '@/app/hooks/searchParams/useKkHakijatTiedonsiirtoSearchParams';
@@ -29,9 +28,6 @@ export default function KkHakijatTiedonsiirto() {
   const { t } = useTranslate();
   const user = useAuthorizedUser();
   const hasAccess = hasOvaraKkHakeneetRole(user?.authorities);
-  // Oppijanumerohaku on rekisterinpitäjän toiminto: backend palauttaa muille 403, joten
-  // kenttää ei näytetä lainkaan ilman oikeutta.
-  const hasKaikkiTiedot = hasKkHakijatKaikkiTiedotRight(user?.authorities);
   const { run, isLoading } = useDownloadWithErrorBoundary();
 
   const {
@@ -103,16 +99,14 @@ export default function KkHakijatTiedonsiirto() {
         <FormBox>
           {isLoading && <SpinnerModal open={isLoading} />}
           <OphTypography>{t('yleinen.pakolliset-kentat')}</OphTypography>
-          {hasKaikkiTiedot && (
-            <>
-              <OvaraTextInput
-                label={t('raportti.oppijanumero')}
-                value={selectedOppijanumero}
-                onValueChange={setSelectedOppijanumero}
-              />
-              <Divider />
-            </>
-          )}
+          {/* Oppijanumerohaku on kaikkien käytössä: backend rajaa tuloksen käyttäjän
+              oikeuksiin, ja ilman oikeuksia henkilön hakutoiveisiin tulos on tyhjä. */}
+          <OvaraTextInput
+            label={t('raportti.oppijanumero')}
+            value={selectedOppijanumero}
+            onValueChange={setSelectedOppijanumero}
+          />
+          <Divider />
           <KoulutuksenAlkaminen />
           <HakuSingle
             haunTyyppi="korkeakoulu"

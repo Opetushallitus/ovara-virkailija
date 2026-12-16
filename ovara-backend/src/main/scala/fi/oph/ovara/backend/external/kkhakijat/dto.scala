@@ -5,8 +5,7 @@ import com.fasterxml.jackson.annotation.JsonInclude.Include
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.media.Schema.RequiredMode
 
-import java.lang.{Boolean as JBoolean, Integer as JInteger}
-import java.math.BigDecimal as JBigDecimal
+import java.lang.{Boolean as JBoolean, Double as JDouble, Integer as JInteger}
 import scala.annotation.meta.{beanGetter, field}
 import scala.beans.BeanProperty
 import scala.jdk.CollectionConverters.*
@@ -191,7 +190,11 @@ case class KKHakemusResponse(
   @BeanProperty hakemusJattoAikaleima: String,
   @(Schema @field)(requiredMode = RequiredMode.NOT_REQUIRED)
   @BeanProperty valinnanAikaleima: String,
-  @(Schema @field)(requiredMode = RequiredMode.REQUIRED)
+  @(Schema @field)(
+    requiredMode = RequiredMode.REQUIRED,
+    description = "Hakukohteen järjestyspaikan (tarjoajan) organisaatio-oid. Tyhjä, jos hakukohteella ei ole " +
+      "järjestyspaikkaa."
+  )
   @BeanProperty organisaatio: String,
   @(Schema @field)(requiredMode = RequiredMode.REQUIRED)
   @BeanProperty hakukohde: String,
@@ -211,10 +214,11 @@ case class KKHakemusResponse(
   @BeanProperty hyvaksymisenEhto: HyvaksymisenEhtoResponse,
   @(Schema @field)(requiredMode = RequiredMode.NOT_REQUIRED)
   @BeanProperty vastaanottotieto: String,
+  // Suren tapaan desimaalilukuna (400.0, ei 400).
   @(Schema @field)(requiredMode = RequiredMode.NOT_REQUIRED)
-  @BeanProperty pisteet: JBigDecimal,
+  @BeanProperty pisteet: JDouble,
   @(Schema @field)(requiredMode = RequiredMode.REQUIRED)
-  @BeanProperty ilmoittautumiset: java.util.List[String],
+  @BeanProperty ilmoittautumiset: java.util.List[IlmoittautuminenResponse],
   @(Schema @field)(requiredMode = RequiredMode.REQUIRED)
   @BeanProperty pohjakoulutus: java.util.List[String],
   @(Schema @field)(requiredMode = RequiredMode.NOT_REQUIRED)
@@ -257,8 +261,8 @@ object KKHakemusResponse {
       valintatapajononNimi = h.valintatapajononNimi.orNull,
       hyvaksymisenEhto = h.hyvaksymisenEhto.map(HyvaksymisenEhtoResponse.apply).orNull,
       vastaanottotieto = h.vastaanottotieto.map(_.name).orNull,
-      pisteet = h.pisteet.map(_.bigDecimal).orNull,
-      ilmoittautumiset = h.ilmoittautumiset.map(_.name).asJava,
+      pisteet = h.pisteet.map(Double.box).orNull,
+      ilmoittautumiset = h.ilmoittautumiset.map(IlmoittautuminenResponse.apply).asJava,
       pohjakoulutus = h.pohjakoulutus.asJava,
       julkaisulupa = h.julkaisulupa.map(Boolean.box).orNull,
       hKelpoisuus = h.hKelpoisuus.map(_.name).getOrElse(""),
@@ -294,6 +298,24 @@ object HyvaksymisenEhtoResponse {
       ehtoSV = h.ehtoSV.orNull,
       ehtoEN = h.ehtoEN.orNull
     )
+}
+
+@JsonInclude(Include.NON_NULL)
+@JsonPropertyOrder(Array("kausi", "tila"))
+case class IlmoittautuminenResponse(
+  @(Schema @field)(requiredMode = RequiredMode.REQUIRED, example = "2026S")
+  @BeanProperty kausi: String,
+  @(Schema @field)(
+    requiredMode = RequiredMode.REQUIRED,
+    description = "Suoritusrekisterin Lasnaolo-tyypin koodi: 1 = Lasna, 2 = Poissa, " +
+      "3 = PoissaEiKulutaOpintoaikaa, 4 = Puuttuu"
+  )
+  @BeanProperty tila: Int
+)
+
+object IlmoittautuminenResponse {
+  def apply(i: Ilmoittautuminen): IlmoittautuminenResponse =
+    IlmoittautuminenResponse(kausi = i.kausiKoodi, tila = i.tila.koodi)
 }
 
 @JsonInclude(Include.NON_NULL)

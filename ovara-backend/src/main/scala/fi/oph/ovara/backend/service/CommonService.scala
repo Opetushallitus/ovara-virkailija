@@ -446,40 +446,48 @@ class CommonService(commonRepository: CommonRepository, userService: UserService
     }
   }
 
-  // Todo: korvataan tämä gen-skeemaan pohjautuvalla ratkaisulla external-rajapintoja varten.
-  // Tämä toteutus on väliaikainen.
   /**
-   * Laajentaa annetut organisaatio-oidit sisältämään myös niiden lapsiorganisaatiot,
-   *  organisaatiotasosta riippumatta. Toisin kuin `getAllowedOrgOidsFromOrgSelection`,
-   *  tämä ei vaadi tietoa siitä onko oid koulutustoimija, oppilaitos vai toimipiste --
-   *  kaikki kolme hierarkiahakua ajetaan ja tulokset yhdistetään (vrt. ei-pääkäyttäjän
-   *  haara `getAllowedOrgsFromOrgSelection`-metodissa).
+   * External-rajapinnoille: laajentaa annetut organisaatio-oidit sisältämään myös kaikki niiden
+   *  alaorganisaatiot organisaatiotasosta, tilasta ja tyypistä riippumatta. Mukana ovat siis myös
+   *  passiiviset organisaatiot ja peruskoulut, toisin kuin raporttien aktiivisissa hierarkioissa
+   *  (`getToimipistehierarkiat` ym.). Suoritusrekisterin tapaan: se vertaa koulutuksen tarjoajan
+   *  yläorganisaatioihin (parentOidPath) tilasta riippumatta. Annettu oid pidetään mukana, vaikka sitä
+   *  ei olisi rakenteessa, jottei rajaus laajene.
    */
   def getOrganisaatioidenJaLastenOidit(organisaatioOids: List[String]): List[String] = {
     if (organisaatioOids.isEmpty) {
       List()
     } else {
-      val hierarkiat =
-        getToimipistehierarkiat(organisaatioOids) ++
-          getOppilaitoshierarkiat(organisaatioOids) ++
-          getKoulutustoimijahierarkia(organisaatioOids)
-
-      (organisaatioOids ++ hierarkiat.flatMap(OrganisaatioUtils.getDescendantOids)).distinct
+      (organisaatioOids ++ getOrganisaatioidenJaJalkelaistenOidit(organisaatioOids)).distinct
     }
   }
 
-  /**
-   * Laajentaa hakukohderyhmän siihen kuuluviksi hakukohde-oideiksi annetussa haussa.
-   * Tarkoitettu external-rajapinnoille, joiden kyselyt eivät pääse hakukohderyhmätietoon
-   * käsiksi (ryhmätiedot ovat vain pub-skeemassa). Ei rajaa käyttöoikeuksilla -- rivitason
-   * käyttöoikeustarkistus tehdään kutsuvassa palvelussa järjestyspaikan perusteella.
-   */
-  def getHakukohderyhmanHakukohdeOids(hakukohderyhmaOid: String, hakuOid: String): List[String] = {
+  def getOrganisaatioidenJaJalkelaistenOidit(organisaatioOids: List[String]): List[String] =
     db.run(
-      commonRepository.selectHakukohderyhmanHakukohdeOids(hakukohderyhmaOid, hakuOid),
-      "selectHakukohderyhmanHakukohdeOids"
+      commonRepository.selectOrganisaatioidenJaJalkelaistenOidit(organisaatioOids),
+      "selectOrganisaatioidenJaJalkelaistenOidit"
     ).toList
-  }
+
+  /**
+   * Laajentaa hakukohderyhmät niihin kuuluviksi hakukohde-oideiksi annetuissa hauissa yhdellä
+   * kyselyllä. Palauttaa ryhmäkohtaiset hakukohteet; ryhmä, jolla ei ole hakukohteita annetuissa
+   * hauissa, puuttuu tuloksesta. Tarkoitettu external-rajapinnoille, joiden kyselyt eivät pääse
+   * hakukohderyhmätietoon käsiksi (ryhmätiedot ovat vain pub-skeemassa). Ei rajaa
+   * käyttöoikeuksilla -- rivitason käyttöoikeustarkistus tehdään kutsuvassa palvelussa.
+   */
+  def getHakukohderyhmienHakukohdeOids(
+    hakukohderyhmaOids: Set[String],
+    hakuOids: Set[String]
+  ): Map[String, Set[String]] =
+    if (hakukohderyhmaOids.isEmpty || hakuOids.isEmpty) Map.empty
+    else
+      db.run(
+        commonRepository.selectHakukohderyhmienHakukohdeOids(hakukohderyhmaOids, hakuOids),
+        "selectHakukohderyhmienHakukohdeOids"
+      ).groupMap(_._1)(_._2)
+        .view
+        .mapValues(_.toSet)
+        .toMap
 
   def getAllowedOrgOidsFromOrgSelection(
     kayttooikeusOrganisaatioOids: List[String],

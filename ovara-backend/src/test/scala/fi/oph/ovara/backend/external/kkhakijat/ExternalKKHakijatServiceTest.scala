@@ -5,7 +5,7 @@ import fi.oph.ovara.backend.external.kkhakijat.ExternalKKHakijatTestData.*
 import fi.oph.ovara.backend.repository.ReadOnlyDatabase
 import fi.oph.ovara.backend.service.CommonService
 import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.{never, reset, verify}
+import org.mockito.Mockito.{never, reset, times, verify}
 import org.scalatest.BeforeAndAfterEach
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -32,7 +32,7 @@ class ExternalKKHakijatServiceTest
   private val service: ExternalKKHakijatService = null
 
   // Organisaatiohierarkia luetaan pub-skeemasta, jota näiden testien testikanta ei sisällä
-  // (initSchema luo vain gen-taulut). Ks. OrganisaatioHierarkiaStub.
+  // (initSchema luo gen-taulut ja pub-skeemasta vain valintatapajono-koodiston). Ks. OrganisaatioHierarkiaStub.
   @MockitoBean
   override val commonService: CommonService = null
 
@@ -76,7 +76,7 @@ class ExternalKKHakijatServiceTest
 
     assert(response.toOption.get.size == 1)
     // Täydellä oikeudella omia ryhmäoikeuksia ei tarvitse laajentaa hakukohteiksi.
-    verify(commonService, never()).getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    verify(commonService, never()).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
   }
 
   it should "limited scope with matching org keeps the hakutoive" in {
@@ -192,6 +192,125 @@ class ExternalKKHakijatServiceTest
     assert(hakemukset.size == 1, s"expected only org-matched hakutoive, got $hakemukset")
     assert(hakemukset.head.hakukohde == HAKUKOHDE_OID)
     assert(hakemukset.head.organisaatio == ORGANISAATIO_OID)
+  }
+
+  // ---- Järjestyspaikka ----
+
+  // Suoritusrekisterin tarjoaja on hakukohteen järjestyspaikka, ei sen organisaatio (kouta-omistaja). Kun ne
+  // eroavat, rajaus ja oikeudet eivät voi osua väärään sarakkeeseen huomaamatta.
+
+  it should "match organisaatioOid against the järjestyspaikka, not the hakukohde's organisaatio" in {
+    seedHakijaWithErillinenJarjestyspaikka()
+
+    val response = getKKHakijatAsPaakayttaja(HAKU_OID, None, Some(JARJESTYSPAIKKA_OID))
+
+    assert(getOnlyHakija(response).oppijanumero == OPPIJANUMERO)
+  }
+
+  it should "not match organisaatioOid against the hakukohde's organisaatio" in {
+    seedHakijaWithErillinenJarjestyspaikka()
+
+    val response = getKKHakijatAsPaakayttaja(HAKU_OID, None, Some(ORGANISAATIO_OID))
+
+    assert(response.toOption.get.isEmpty)
+  }
+
+  it should "limited scope matches the järjestyspaikka, not the hakukohde's organisaatio" in {
+    seedHakijaWithErillinenJarjestyspaikka()
+
+    val response = service.getKKHakijat(
+      Some(HAKU_OID),
+      Some(HAKUKOHDE_OID),
+      None,
+      Valintarajaus.HAKENEET,
+      KayttooikeusScopeKK.limited(Set(JARJESTYSPAIKKA_OID))
+    )
+
+    assert(getOnlyHakija(response).oppijanumero == OPPIJANUMERO)
+  }
+
+  it should "limited scope on the hakukohde's organisaatio does not cover a different järjestyspaikka" in {
+    seedHakijaWithErillinenJarjestyspaikka()
+
+    val response = service.getKKHakijat(
+      Some(HAKU_OID),
+      Some(HAKUKOHDE_OID),
+      None,
+      Valintarajaus.HAKENEET,
+      KayttooikeusScopeKK.limited(Set(ORGANISAATIO_OID))
+    )
+
+    assert(response.toOption.get.isEmpty)
+  }
+
+  it should "return empty when hakukohdeOid and organisaatioOid point at different organisaatiot" in {
+    seedMinimalHakija()
+
+    val response = getKKHakijatAsPaakayttaja(HAKU_OID, Some(HAKUKOHDE_OID), Some(ORGANISAATIO_OID_2))
+
+    assert(response.toOption.get.isEmpty)
+  }
+
+  // Rajaus ja oikeudet laajennetaan erikseen, ja hakutoiveen on osuttava molempiin.
+  it should "with organisaatioOid at a parent and rights at one child, return only that child's hakutoiveet" in {
+    seedHakijaWithTwoHakutoiveet()
+    withOrganisaatioHierarkia(Map(KOULUTUSTOIMIJA_OID -> List(ORGANISAATIO_OID, ORGANISAATIO_OID_2)))
+
+    val response = service.getKKHakijat(
+      Some(HAKU_OID),
+      None,
+      Some(KOULUTUSTOIMIJA_OID),
+      Valintarajaus.HAKENEET,
+      KayttooikeusScopeKK.limited(Set(ORGANISAATIO_OID))
+    )
+
+    assert(getOnlyHakija(response).hakemukset.map(_.hakukohde) == Seq(HAKUKOHDE_OID))
+  }
+
+  // Ovaran oma toiminta: suoritusrekisteri kaataa koko pyynnön, jos hakukohteella ei ole tarjoajaa.
+  it should "return a hakutoive without järjestyspaikka to a full-access scope querying by hakukohdeOid" in {
+    seedMinimalHakija()
+    poistaJarjestyspaikka(HAKUKOHDE_OID)
+
+    Seq(KayttooikeusScopeKK.paakayttaja, KayttooikeusScopeKK.kaikkiTiedot).foreach { scope =>
+      val response = service.getKKHakijat(Some(HAKU_OID), Some(HAKUKOHDE_OID), None, Valintarajaus.HAKENEET, scope)
+
+      assert(getOnlyHakija(response).oppijanumero == OPPIJANUMERO, s"scope: $scope")
+    }
+  }
+
+  // organisaatio on järjestyspaikka (ks. ExternalKKHakijatControllerTest.organisaatioIsTheJarjestyspaikka).
+  it should "show an empty organisaatio for a hakutoive without järjestyspaikka" in {
+    seedMinimalHakija()
+    poistaJarjestyspaikka(HAKUKOHDE_OID)
+
+    val response = getKKHakijatAsPaakayttaja(HAKU_OID, Some(HAKUKOHDE_OID), None)
+
+    assert(getOnlyHakija(response).hakemukset.map(_.organisaatio) == Seq(""))
+  }
+
+  it should "drop a hakutoive without järjestyspaikka from an organisaatioOid query" in {
+    seedMinimalHakija()
+    poistaJarjestyspaikka(HAKUKOHDE_OID)
+
+    val response = getKKHakijatAsPaakayttaja(HAKU_OID, None, Some(ORGANISAATIO_OID))
+
+    assert(response.toOption.get.isEmpty)
+  }
+
+  it should "drop a hakutoive without järjestyspaikka from a limited scope" in {
+    seedMinimalHakija()
+    poistaJarjestyspaikka(HAKUKOHDE_OID)
+
+    val response = service.getKKHakijat(
+      Some(HAKU_OID),
+      Some(HAKUKOHDE_OID),
+      None,
+      Valintarajaus.HAKENEET,
+      KayttooikeusScopeKK.limited(Set(ORGANISAATIO_OID))
+    )
+
+    assert(response.toOption.get.isEmpty)
   }
 
   // ---- Hakukohderyhmä ----
@@ -472,7 +591,7 @@ class ExternalKKHakijatServiceTest
     )
 
     assert(response.toOption.get.isEmpty)
-    verify(commonService, never()).getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    verify(commonService, never()).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
   }
 
   it should "keep only org-right rows when organisaatioOid is given and the user also has ryhmä rights" in {
@@ -492,7 +611,7 @@ class ExternalKKHakijatServiceTest
     assert(hakemukset.head.hakukohde == HAKUKOHDE_OID)
     // Pelkkä rivimäärä ei erottaisi tätä suppressoinnin poistamisesta, koska HAKUKOHDE_OID_2
     // karsiutuu jo organisaatioparametrilla. Ryhmälaajennuksen kutsumattomuus erottaa.
-    verify(commonService, never()).getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    verify(commonService, never()).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
   }
 
   // Ryhmän jäsenyys on hakukohtaista: toisen haun laajennus ei saa kelpuuttaa tätä hakua.
@@ -523,10 +642,71 @@ class ExternalKKHakijatServiceTest
     )
 
     assert(getOnlyHakija(response).hakemukset.map(_.hakukohde) == Seq(HAKUKOHDE_OID))
-    verify(commonService, never()).getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    verify(commonService, never()).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
   }
 
   /** Yksi hakija, kaksi hakutoivetta eri organisaatioiden järjestämiin hakukohteisiin. */
+  // ---- Ryhmien laajennus yhdellä kyselyllä ----
+
+  // Rajaava ryhmä on myös käyttäjän oikeusryhmä: molemmat laajennetaan samalla kyselyllä.
+  it should "expand the rajaava ryhmä and ryhmä rights with a single query" in {
+    seedHakijaWithTwoHakutoiveet()
+    withHakukohderyhmat(
+      Map(
+        HAKUKOHDERYHMA_OID   -> List(HAKUKOHDE_OID, HAKUKOHDE_OID_2),
+        HAKUKOHDERYHMA_OID_2 -> List(HAKUKOHDE_OID)
+      )
+    )
+
+    val response = service.getKKHakijat(
+      Some(HAKU_OID),
+      None,
+      None,
+      Valintarajaus.HAKENEET,
+      KayttooikeusScopeKK.limited(Set.empty, Set(HAKUKOHDERYHMA_OID, HAKUKOHDERYHMA_OID_2)),
+      hakukohderyhmaOid = Some(HAKUKOHDERYHMA_OID)
+    )
+
+    assert(getOnlyHakija(response).hakemukset.map(_.hakukohde) == Seq(HAKUKOHDE_OID, HAKUKOHDE_OID_2))
+    verify(commonService, times(1)).getHakukohderyhmienHakukohdeOids(
+      Set(HAKUKOHDERYHMA_OID, HAKUKOHDERYHMA_OID_2),
+      Set(HAKU_OID)
+    )
+    verify(commonService, times(1)).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
+  }
+
+  // Oppijanumerohaussa ilman hakuOidia ryhmät laajennetaan kaikissa henkilön hauissa kerralla.
+  it should "expand ryhmä rights in every haku of the henkilö with a single query" in {
+    val toinenHaku = "1.2.246.562.29.00000000000000000201"
+    seedMinimalHakija()
+    insertHakemus(hakemusOid = HAKEMUS_OID_2, hakuOid = toinenHaku, insertHenkilo = false)
+    insertHakukohde(
+      hakukohdeOid = HAKUKOHDE_OID_2,
+      jarjestyspaikkaOid = ORGANISAATIO_OID_2,
+      organisaatioOid = Some(ORGANISAATIO_OID_2)
+    )
+    insertHakutoive(hakemusOid = HAKEMUS_OID_2, hakukohdeOid = HAKUKOHDE_OID_2)
+    withHakukohderyhmatPerHaku(
+      Map(
+        (HAKUKOHDERYHMA_OID, HAKU_OID)   -> List(HAKUKOHDE_OID),
+        (HAKUKOHDERYHMA_OID, toinenHaku) -> List(HAKUKOHDE_OID_2)
+      )
+    )
+
+    val response = service.getKKHakijat(
+      None,
+      None,
+      None,
+      Valintarajaus.HAKENEET,
+      KayttooikeusScopeKK.limited(Set.empty, Set(HAKUKOHDERYHMA_OID)),
+      oppijanumero = Some(OPPIJANUMERO)
+    )
+
+    assert(response.toOption.get.flatMap(_.hakemukset.map(_.hakukohde)).toSet == Set(HAKUKOHDE_OID, HAKUKOHDE_OID_2))
+    verify(commonService, times(1)).getHakukohderyhmienHakukohdeOids(Set(HAKUKOHDERYHMA_OID), Set(HAKU_OID, toinenHaku))
+    verify(commonService, times(1)).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
+  }
+
   private def seedHakijaWithTwoHakutoiveet(): Unit = {
     initSchema()
     insertHakemus()
@@ -542,6 +722,14 @@ class ExternalKKHakijatServiceTest
     )
     insertHakutoive(hakukohdeOid = HAKUKOHDE_OID, hakutoivenumero = 1)
     insertHakutoive(hakukohdeOid = HAKUKOHDE_OID_2, hakutoivenumero = 2)
+  }
+
+  /** Yksi hakija, jonka hakukohteen järjestyspaikka (JARJESTYSPAIKKA_OID) eroaa sen organisaatiosta. */
+  private def seedHakijaWithErillinenJarjestyspaikka(): Unit = {
+    initSchema()
+    insertHakemus()
+    insertHakukohde(jarjestyspaikkaOid = JARJESTYSPAIKKA_OID, organisaatioOid = Some(ORGANISAATIO_OID))
+    insertHakutoive()
   }
 
   private def getKKHakijatAsPaakayttaja(

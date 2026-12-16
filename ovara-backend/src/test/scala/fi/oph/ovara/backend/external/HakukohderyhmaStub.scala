@@ -34,9 +34,16 @@ trait HakukohderyhmaStub {
   def withHakukohderyhmatPerHaku(hakukohteetRyhmallaJaHaulla: Map[(String, String), List[String]]): Unit =
     stubHakukohderyhmat((ryhma, haku) => hakukohteetRyhmallaJaHaulla.getOrElse((ryhma, haku), Nil))
 
+  // Kuten CommonService.getHakukohderyhmienHakukohdeOids: ryhmä, jolla ei ole hakukohteita annetuissa
+  // hauissa, puuttuu tuloksesta.
   private def stubHakukohderyhmat(expand: (String, String) => List[String]): Unit =
-    doAnswer((invocation: InvocationOnMock) =>
-      expand(invocation.getArgument[String](0), invocation.getArgument[String](1))
-    ).when(commonService)
-      .getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    doAnswer { (invocation: InvocationOnMock) =>
+      val ryhmat = invocation.getArgument[Set[String]](0)
+      val haut   = invocation.getArgument[Set[String]](1)
+      ryhmat
+        .map(ryhma => ryhma -> haut.flatMap(expand(ryhma, _)))
+        .filter(_._2.nonEmpty)
+        .toMap
+    }.when(commonService)
+      .getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
 }
