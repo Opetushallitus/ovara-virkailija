@@ -144,7 +144,11 @@ trait ExternalKKHakijatTestUtils {
     valintatuloksenJulkaisulupa: Option[Boolean] = Some(VALINTATULOKSEN_JULKAISULUPA),
     jatetty: Option[java.time.OffsetDateTime] = Some(JATETTY),
     muokattu: Option[java.time.OffsetDateTime] = Some(MUOKATTU),
+    // Vain uuden moduulin vastaukset. Rajapinta ei lue tätä; parametrilla testataan, että se lukee
+    // pohjakoulutus_kk_lomaketta eikä tätä.
     pohjakoulutusKk: Option[String] = None,
+    // Uuden ja vanhan moduulin pohjakoulutukset, jotka rajapinta palauttaa.
+    pohjakoulutusKkLomake: Option[String] = None,
     lahiosoite: Option[String] = Some(LAHIOSOITE),
     postinumero: Option[String] = Some(POSTINUMERO),
     postitoimipaikka: Option[String] = Some(HELSINKI),
@@ -153,7 +157,9 @@ trait ExternalKKHakijatTestUtils {
     luotu: Option[java.time.OffsetDateTime] = Some(MUOKATTU),
     ulkKunta: Option[String] = None,
     poistettu: Option[Boolean] = Some(false),
-    hakemusmaksunTila: Option[String] = None
+    hakemusmaksunTila: Option[String] = None,
+    // Hakemuksen kieli (Atarun lang).
+    kieli: Option[String] = None
   ): Unit = {
     if (insertHenkilo) this.insertHenkilo(oppijanumero)
     if (insertHaku) this.insertHaku(hakuOid)
@@ -191,7 +197,9 @@ trait ExternalKKHakijatTestUtils {
           $luotuStr::timestamptz,
           $ulkKunta,
           $poistettu,
-          $hakemusmaksunTila)""",
+          $hakemusmaksunTila,
+          $kieli,
+          $pohjakoulutusKkLomake::jsonb)""",
       "Insert test kk-hakemus"
     )
   }
@@ -205,7 +213,9 @@ trait ExternalKKHakijatTestUtils {
     koulutuksenAlkamisvuosi: Option[Int] = None,
     koulutuksenAlkamiskausiuri: Option[String] = None,
     tila: Option[String] = Some("julkaistu"),
-    koulutuksenAlkamispaivamaara: Option[java.time.OffsetDateTime] = None
+    koulutuksenAlkamispaivamaara: Option[java.time.OffsetDateTime] = None,
+    // Kouta-hakukohteen externalId, rajapinnan hakukohdeKkId.
+    ulkoinenTunniste: Option[String] = None
   ): Unit = {
     val alkamispaivamaaraStr = koulutuksenAlkamispaivamaara.map(_.format(SECONDS_TZ_FORMATTER))
     db.run(
@@ -217,7 +227,8 @@ trait ExternalKKHakijatTestUtils {
           $koulutuksenAlkamisvuosi,
           $koulutuksenAlkamiskausiuri,
           $tila,
-          $alkamispaivamaaraStr::timestamptz)""",
+          $alkamispaivamaaraStr::timestamptz,
+          $ulkoinenTunniste)""",
       "Insert test kk-hakukohde"
     )
   }
@@ -297,6 +308,7 @@ trait ExternalKKHakijatTestUtils {
     prioriteetti: Option[Int] = None,
     pisteet: Option[BigDecimal] = None,
     ehdollistiHyvaksyttavissa: Option[Boolean] = None,
+    ehtoKoodi: Option[String] = None,
     ehdollistiHyvaksyttavissaEhtoFi: Option[String] = None,
     ehdollistiHyvaksyttavissaEhtoSv: Option[String] = None,
     ehdollistiHyvaksyttavissaEhtoEn: Option[String] = None,
@@ -309,6 +321,7 @@ trait ExternalKKHakijatTestUtils {
           valinnan_tila, hyvaksyttyjajulkaistu,
           julkaistavissa, varasijan_numero, prioriteetti, pisteet,
           ehdollisesti_hyvaksyttavissa,
+          ehdollisen_hyvaksymisen_ehto_koodi,
           ehdollisen_hyvaksymisen_ehto_fi,
           ehdollisen_hyvaksymisen_ehto_sv,
           ehdollisen_hyvaksymisen_ehto_en,
@@ -318,6 +331,7 @@ trait ExternalKKHakijatTestUtils {
           $valinnanTila, $hyvaksyttyStr::timestamptz,
           $julkaistavissa, $varasijanNumero, $prioriteetti, ${pisteet.map(_.doubleValue)},
           $ehdollistiHyvaksyttavissa,
+          $ehtoKoodi,
           $ehdollistiHyvaksyttavissaEhtoFi,
           $ehdollistiHyvaksyttavissaEhtoSv,
           $ehdollistiHyvaksyttavissaEhtoEn,
@@ -437,7 +451,9 @@ trait ExternalKKHakijatTestUtils {
               luotu                          timestamp with time zone,
               ulk_kunta                      text,
               poistettu                      boolean,
-              hakemusmaksun_tila             text
+              hakemusmaksun_tila             text,
+              kieli                          text,
+              pohjakoulutus_kk_lomake        jsonb
           );
 
           CREATE TABLE gen.gen_henkilo (
@@ -488,7 +504,8 @@ trait ExternalKKHakijatTestUtils {
               koulutuksen_alkamisvuosi integer,
               koulutuksen_alkamiskausiuri text,
               tila text,
-              koulutuksen_alkamispaivamaara timestamp with time zone
+              koulutuksen_alkamispaivamaara timestamp with time zone,
+              ulkoinen_tunniste text
           );
 
           CREATE TABLE gen.gen_toteutus(
@@ -525,6 +542,7 @@ trait ExternalKKHakijatTestUtils {
               prioriteetti integer,
               pisteet double precision,
               ehdollisesti_hyvaksyttavissa boolean,
+              ehdollisen_hyvaksymisen_ehto_koodi text,
               ehdollisen_hyvaksymisen_ehto_fi text,
               ehdollisen_hyvaksymisen_ehto_sv text,
               ehdollisen_hyvaksymisen_ehto_en text,

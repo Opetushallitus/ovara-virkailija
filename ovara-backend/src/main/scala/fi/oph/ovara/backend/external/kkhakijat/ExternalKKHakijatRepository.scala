@@ -76,12 +76,15 @@ class ExternalKKHakijatRepository(db: ReadOnlyDatabase) extends KKHakijatExtract
             hakemus.kotikunta,
             hakemus.sukupuoli,
             hakemus.asiointikieli,
+            -- Hakemuksen kieli (Atarun lang) asiointikielen varalle.
+            hakemus.kieli,
             coalesce(hakemus.koulutusmarkkinointilupa, false),
             coalesce(hakemus.valintatuloksen_julkaisulupa, false),
             hakemus.jatetty,
             -- Suren tapaan viimeisin muokkaus on hakemuksen viimeisimmän version luontiaika.
             hakemus.luotu,
-            hakemus.pohjakoulutus_kk,
+            -- Suren tapaan Atarun kkPohjakoulutusLomake: uuden moduulin vastaukset ja vanhan moduulin koodit.
+            hakemus.pohjakoulutus_kk_lomake,
             hlo.aidinkieli,
             hlo.syntymaaika,
             hlo.turvakielto,
@@ -148,12 +151,12 @@ class ExternalKKHakijatRepository(db: ReadOnlyDatabase) extends KKHakijatExtract
           WITH merkitseva_jono_yleinen AS (
             SELECT hakemus_oid, hakukohde_oid, valinnan_tila, hyvaksyttyjajulkaistu, valintatapajono_id,
                    julkaistavissa, hyvaksytty_harkinnanvaraisesti, pisteet, ehdollisesti_hyvaksyttavissa,
-                   ehdollisen_hyvaksymisen_ehto_fi, ehdollisen_hyvaksymisen_ehto_sv,
+                   ehdollisen_hyvaksymisen_ehto_koodi, ehdollisen_hyvaksymisen_ehto_fi, ehdollisen_hyvaksymisen_ehto_sv,
                    ehdollisen_hyvaksymisen_ehto_en, ei_varasijatayttoa
             FROM (
               SELECT vr.hakemus_oid, vr.hakukohde_oid, vr.valinnan_tila, vr.hyvaksyttyjajulkaistu,
                      vr.valintatapajono_id, vr.julkaistavissa, vr.hyvaksytty_harkinnanvaraisesti,
-                     vr.pisteet, vr.ehdollisesti_hyvaksyttavissa,
+                     vr.pisteet, vr.ehdollisesti_hyvaksyttavissa, vr.ehdollisen_hyvaksymisen_ehto_koodi,
                      vr.ehdollisen_hyvaksymisen_ehto_fi, vr.ehdollisen_hyvaksymisen_ehto_sv,
                      vr.ehdollisen_hyvaksymisen_ehto_en, vrj.ei_varasijatayttoa,
                 ROW_NUMBER() OVER (
@@ -204,7 +207,8 @@ class ExternalKKHakijatRepository(db: ReadOnlyDatabase) extends KKHakijatExtract
                 AND vr.maksun_tila IS NOT NULL
                 AND vr.maksun_tila <> ''
               LIMIT 1) AS lukuvuosimaksu,
-            k.ulkoinen_tunniste AS hakukohde_kk_id,
+            -- Suren tapaan hakukohteen ulkoinen tunniste (kouta-hakukohteen externalId), ei koulutuksen.
+            hk.ulkoinen_tunniste AS hakukohde_kk_id,
             k.koulutus_oid,
             k.koulutukset_koodiuri,
             k.johtaa_tutkintoon,
@@ -212,6 +216,7 @@ class ExternalKKHakijatRepository(db: ReadOnlyDatabase) extends KKHakijatExtract
             merk_y.hyvaksyttyjajulkaistu           AS vr_valinnan_aikaleima,
             merk_y.pisteet                         AS pisteet,
             merk_y.ehdollisesti_hyvaksyttavissa    AS ehdollisesti_hyvaksyttavissa,
+            merk_y.ehdollisen_hyvaksymisen_ehto_koodi AS ehto_koodi,
             merk_y.ehdollisen_hyvaksymisen_ehto_fi AS ehto_fi,
             merk_y.ehdollisen_hyvaksymisen_ehto_sv AS ehto_sv,
             merk_y.ehdollisen_hyvaksymisen_ehto_en AS ehto_en,
