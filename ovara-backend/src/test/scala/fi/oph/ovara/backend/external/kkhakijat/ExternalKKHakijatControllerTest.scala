@@ -303,7 +303,7 @@ class ExternalKKHakijatControllerTest
       .andExpect(jsonPath("$.hakijat", hasSize[Any](0)))
     // Ilman oideja ei ole myöskään ryhmäoikeuksia laajennettavaksi. Stubbaamaton laajennus
     // palauttaisi nullin ja päätyisi 500:aan, joten varmistetaan ettei sitä kutsuta lainkaan.
-    verify(commonService, never()).getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    verify(commonService, never()).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
   }
 
   @Test
@@ -384,7 +384,7 @@ class ExternalKKHakijatControllerTest
     get(hakukohdeOid = None, organisaatioOid = Some(ORGANISAATIO_OID_2))
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat", hasSize[Any](0)))
-    verify(commonService, never()).getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    verify(commonService, never()).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
   }
 
   @Test
@@ -423,7 +423,7 @@ class ExternalKKHakijatControllerTest
       .andExpect(jsonPath("$.hakijat[0].oppijanumero").value(OPPIJANUMERO))
     // Pelkkä rivimäärä ei erottaisi tätä suppressoinnin poistamisesta, koska orgB:n rivi
     // karsiutuu jo organisaatioparametrilla. Ryhmälaajennuksen kutsumattomuus erottaa.
-    verify(commonService, never()).getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    verify(commonService, never()).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
   }
 
   @Test
@@ -460,7 +460,7 @@ class ExternalKKHakijatControllerTest
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat", hasSize[Any](1)))
       .andExpect(jsonPath("$.hakijat[0].oppijanumero").value(OPPIJANUMERO_B))
-    verify(commonService, never()).getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    verify(commonService, never()).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
   }
 
   @Test
@@ -524,7 +524,7 @@ class ExternalKKHakijatControllerTest
     get(hakukohdeOid = Some(HAKUKOHDE_OID))
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat", hasSize[Any](0)))
-    verify(commonService, never()).getHakukohderyhmanHakukohdeOids(any[String](), any[String]())
+    verify(commonService, never()).getHakukohderyhmienHakukohdeOids(any[Set[String]](), any[Set[String]]())
   }
 
   private val OPPIJANUMERO_B = "1.2.246.562.24.00000000020"
@@ -767,24 +767,25 @@ class ExternalKKHakijatControllerTest
       .andExpect(jsonPath("$.hakijat[*].oppijanumero", everyItem(not(equalTo[Any](TOINEN_OPPIJANUMERO)))))
   }
 
-  /**
-   * Oppijanumerohaku vaatii oikeuden kaikkiin rajapinnan tietoihin. Molemmat puolet varmistetaan,
-   * jottei tarkistus ole liian laaja: sama käyttäjä pääsee yhä normaaliin hakuun.
-   */
+  // ---- Oppijanumerohaku rajatulla oikeudella ----
+  //
+  // Rajatun käyttäjän oppijanumerohaku rajautuu hakutoiveisiin, joihin hänellä on organisaatio- tai
+  // hakukohderyhmäoikeus. Jos sellaisia ei ole, vastaus on Suren tapaan tyhjä lista eikä 403.
+
+  // seedHakijaKahdessaHaussa: HAKUKOHDE_OID (ORGANISAATIO_OID) ja HAKUKOHDE_OID_2 (ORGANISAATIO_OID_2).
   @Test
   @WithMockUser(
     username = "kk-hakeneet-org-a-user",
     roles = Array("APP_OVARA-VIRKAILIJA_KK_HAKENEET_1.2.246.562.10.00000000000000000586")
   )
-  def limitedUserGets403ForOppijanumeroSearch(): Unit = {
-    seedMinimalHakija()
+  def limitedUserGetsOnlyOwnHakutoiveetByOppijanumero(): Unit = {
+    seedHakijaKahdessaHaussa()
 
     getByOppijanumero(OPPIJANUMERO)
-      .andExpect(status.isForbidden)
-
-    get(organisaatioOid = Some(ORGANISAATIO_OID))
       .andExpect(status.isOk)
       .andExpect(jsonPath("$.hakijat", hasSize[Any](1)))
+      .andExpect(jsonPath("$.hakijat[0].oppijanumero").value(OPPIJANUMERO))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[*].hakukohde", contains[Any](HAKUKOHDE_OID)))
   }
 
   @Test
@@ -792,11 +793,157 @@ class ExternalKKHakijatControllerTest
     username = "kk-hakeneet-org-a-user",
     roles = Array("APP_OVARA-VIRKAILIJA_KK_HAKENEET_1.2.246.562.10.00000000000000000586")
   )
-  def limitedUserGets403ForOppijanumeroExcel(): Unit = {
+  def limitedUserGetsEmptyListForOppijanumeroWithoutHakutoiveetInOwnOrganisaatiot(): Unit = {
+    seedHakijatInTwoOrgs()
+
+    // OPPIJANUMERO_B:n ainoa hakutoive on ORGANISAATIO_OID_2:ssa.
+    getByOppijanumero(OPPIJANUMERO_B)
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat", hasSize[Any](0)))
+  }
+
+  // Virheellinen oppijanumero on rajatullekin käyttäjälle validointivirhe: oikeustarkistusta
+  // ennen validointia ei enää ole.
+  @Test
+  @WithMockUser(
+    username = "kk-hakeneet-org-a-user",
+    roles = Array("APP_OVARA-VIRKAILIJA_KK_HAKENEET_1.2.246.562.10.00000000000000000586")
+  )
+  def limitedUserGets400ForInvalidOppijanumero(): Unit = {
+    initSchema()
+
+    getByOppijanumero(ORGANISAATIO_OID)
+      .andExpect(status.isBadRequest)
+      .andExpect(jsonPath("$.details", hasItem[Any]("oppijanumero.invalid.oid")))
+  }
+
+  // Käyttäjän oikeuden piirissä oleva hakutoive on vain aliaksen hakemuksella, ja henkilö haetaan
+  // masterin oidilla.
+  @Test
+  @WithMockUser(
+    username = "kk-hakeneet-org-b-user",
+    roles = Array("APP_OVARA-VIRKAILIJA_KK_HAKENEET_1.2.246.562.10.00000000000000000587")
+  )
+  def limitedUserRightIsResolvedThroughLinkedHenkiloOids(): Unit = {
+    initSchema()
+    insertHakemus()
+    insertHakukohde()
+    insertHakutoive()
+    insertToinenAliasToisessaHaussa()
+
+    getByOppijanumero(OPPIJANUMERO)
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat", hasSize[Any](1)))
+      .andExpect(jsonPath("$.hakijat[0].oppijanumero").value(OPPIJANUMERO))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[*].hakukohde", contains[Any](HAKUKOHDE_OID_2)))
+  }
+
+  @Test
+  @WithMockUser(
+    username = "kk-hakeneet-koulutustoimija-user",
+    roles = Array("APP_OVARA-VIRKAILIJA_KK_HAKENEET_1.2.246.562.10.00000000000000000588")
+  )
+  def limitedUserRightCoversAliorganisaatiotInOppijanumeroSearch(): Unit = {
+    seedHakijaKahdessaHaussa()
+    withOrganisaatioHierarkia(Map(KOULUTUSTOIMIJA_OID -> List(ORGANISAATIO_OID_2)))
+
+    getByOppijanumero(OPPIJANUMERO)
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat", hasSize[Any](1)))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[*].hakukohde", contains[Any](HAKUKOHDE_OID_2)))
+  }
+
+  // Pelkkä hakukohderyhmäoikeus riittää. Ilman hakuOidia ryhmä laajennetaan
+  // henkilön kaikissa hauissa, ja laajennus on hakukohtainen: seedHakijaKahdessaHaussa-henkilöllä
+  // on HAKUKOHDE_OID haussa HAKU_OID ja HAKUKOHDE_OID_2 haussa TOINEN_HAKU_OID.
+  @Test
+  @WithMockUser(
+    username = "kk-hakeneet-hakukohderyhma-user",
+    roles = Array("APP_OVARA-VIRKAILIJA_KK_HAKENEET_1.2.246.562.28.00000000000000000012")
+  )
+  def hakukohderyhmaRightGrantsOppijanumeroSearchInEveryHakuOfHenkilo(): Unit = {
+    seedHakijaKahdessaHaussa()
+    withHakukohderyhmatPerHaku(Map((HAKUKOHDERYHMA_OID, TOINEN_HAKU_OID) -> List(HAKUKOHDE_OID_2)))
+
+    getByOppijanumero(OPPIJANUMERO)
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat", hasSize[Any](1)))
+      .andExpect(jsonPath("$.hakijat[0].oppijanumero").value(OPPIJANUMERO))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[*].hakukohde", contains[Any](HAKUKOHDE_OID_2)))
+  }
+
+  @Test
+  @WithMockUser(
+    username = "kk-hakeneet-hakukohderyhma-user",
+    roles = Array("APP_OVARA-VIRKAILIJA_KK_HAKENEET_1.2.246.562.28.00000000000000000012")
+  )
+  def hakukohderyhmaRightNotCoveringHenkiloGetsEmptyList(): Unit = {
+    seedHakijaKahdessaHaussa()
+    withHakukohderyhmat(Map(HAKUKOHDERYHMA_OID -> Nil))
+
+    getByOppijanumero(OPPIJANUMERO)
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat", hasSize[Any](0)))
+  }
+
+  // Organisaatio- ja ryhmäoikeus yhdessä: kumpikin tuo omat hakutoiveensa vastaukseen.
+  @Test
+  @WithMockUser(
+    username = "kk-hakeneet-org-a-ja-ryhma-user",
+    roles = Array(
+      "APP_OVARA-VIRKAILIJA_KK_HAKENEET_1.2.246.562.10.00000000000000000586",
+      "APP_OVARA-VIRKAILIJA_KK_HAKENEET_1.2.246.562.28.00000000000000000012"
+    )
+  )
+  def organisaatioAndHakukohderyhmaRightsCombineInOppijanumeroSearch(): Unit = {
+    seedHakijaKahdessaHaussa()
+    withHakukohderyhmatPerHaku(Map((HAKUKOHDERYHMA_OID, TOINEN_HAKU_OID) -> List(HAKUKOHDE_OID_2)))
+
+    getByOppijanumero(OPPIJANUMERO)
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat", hasSize[Any](2)))
+      .andExpect(
+        jsonPath("$.hakijat[*].hakemukset[*].hakukohde", containsInAnyOrder[Any](HAKUKOHDE_OID, HAKUKOHDE_OID_2))
+      )
+  }
+
+  // hakuOidin kanssa ryhmä laajennetaan vain pyydetyssä haussa, kuten tavallisessa haussa.
+  @Test
+  @WithMockUser(
+    username = "kk-hakeneet-hakukohderyhma-user",
+    roles = Array("APP_OVARA-VIRKAILIJA_KK_HAKENEET_1.2.246.562.28.00000000000000000012")
+  )
+  def hakukohderyhmaRightWithHakuOidInOppijanumeroSearch(): Unit = {
+    seedHakijaWithTwoHakutoiveetInOneHakemus()
+    withHakukohderyhmatPerHaku(Map((HAKUKOHDERYHMA_OID, HAKU_OID) -> List(HAKUKOHDE_OID_2)))
+
+    get(hakuOid = Some(HAKU_OID), hakukohdeOid = None, valintarajaus = None, oppijanumero = Some(OPPIJANUMERO))
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat", hasSize[Any](1)))
+      .andExpect(jsonPath("$.hakijat[0].hakemukset[*].hakukohde", contains[Any](HAKUKOHDE_OID_2)))
+  }
+
+  private def seedHakijaWithTwoHakutoiveetInOneHakemus(): Unit = {
+    seedMinimalHakija()
+    insertHakukohde(
+      hakukohdeOid = HAKUKOHDE_OID_2,
+      jarjestyspaikkaOid = ORGANISAATIO_OID_2,
+      organisaatioOid = Some(ORGANISAATIO_OID_2)
+    )
+    insertHakutoive(hakukohdeOid = HAKUKOHDE_OID_2, hakutoivenumero = 2)
+  }
+
+  @Test
+  @WithMockUser(
+    username = "kk-hakeneet-org-a-user",
+    roles = Array("APP_OVARA-VIRKAILIJA_KK_HAKENEET_1.2.246.562.10.00000000000000000586")
+  )
+  def limitedUserMayDownloadOppijanumeroExcel(): Unit = {
     seedMinimalHakija()
 
     getExcel(hakuOid = None, hakukohdeOid = None, valintarajaus = None, oppijanumero = Some(OPPIJANUMERO))
-      .andExpect(status.isForbidden)
+      .andExpect(status.isOk)
+      .andExpect(content.contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
   }
 
   /**

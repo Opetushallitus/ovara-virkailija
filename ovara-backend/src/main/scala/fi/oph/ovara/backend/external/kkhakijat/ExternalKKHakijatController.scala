@@ -130,21 +130,6 @@ class ExternalKKHakijatController(
     else throw org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN)
 
   /**
-   * Oppijanumerohaku edellyttää oikeutta kaikkiin tämän rajapinnan tietoihin: haku ei ole
-   * organisaatio- eikä ryhmärajattu ja sen pitää pystyä palauttamaan kaikki haetun henkilön
-   * hakukohteet, joten rajatulle käyttäjälle sitä ei sallita. Tyhjä tulos
-   * ei kelpaa vastaukseksi, koska se ei erottuisi henkilöstä jolla ei ole hakemuksia.
-   *
-   * Tarkistus tehdään ennen validointia, jottei rajapinta kerro oikeudettomalle kutsujalle
-   * parametrien kelvollisuudesta.
-   */
-  private def hasOppijanumeroOikeus: Boolean = resolveKayttooikeusScope.saaKaikkiTiedot
-
-  private def requireOppijanumeroOikeus(oppijanumero: Option[String]): Unit =
-    if (oppijanumero.isDefined && !hasOppijanumeroOikeus)
-      throw org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN)
-
-  /**
    * Oppijanumerohaussa valintarajaus on vapaaehtoinen ja tarkoittaa oletuksena "kaikki tiedot",
    * eli HAKENEET, joka ei suodata valintatiedon perusteella.
    */
@@ -181,9 +166,9 @@ class ExternalKKHakijatController(
       "rajaavat tulosta edelleen (esim. oppijanumero + hakuOid = henkilön tiedot tuossa haussa), " +
       "ja valintarajaus on oletuksena HAKENEET. Parametriksi kelpaa oppijanumero tai mikä tahansa " +
       "siihen linkitetty henkilö-oid: kaikki henkilön aliakset ja niiden hakemukset palautuvat " +
-      "riippumatta siitä, minkä oidin antaa. Oppijanumerohaku vaatii oikeuden kaikkiin tämän " +
-      "rajapinnan tietoihin (OPH:n pääkäyttäjä, KK_HAKENEET-oikeus OPH:n organisaatioon tai " +
-      "OILI-oikeus); muuten vastaus on 403. " +
+      "riippumatta siitä, minkä oidin antaa. Oppijanumerohaun tulos rajataan käyttäjän oikeuksiin " +
+      "samoin kuin muukin haku: jos henkilöllä ei ole hakutoiveita, joihin käyttäjällä on oikeus, " +
+      "palautetaan tyhjä lista. " +
       "organisaatioOid kattaa organisaation ja kaikkien sen alaorganisaatioiden, myös passiivisten, " +
       "järjestämät hakukohteet. " +
       "Tulos rajataan lisäksi käyttäjän oikeuksiin: organisaatio-oikeus kattaa samoin organisaation " +
@@ -232,8 +217,6 @@ class ExternalKKHakijatController(
       val organisaatio   = Option(organisaatioOid).filter(_.nonEmpty)
       val rajaus         = Option(valintarajaus).filter(_.nonEmpty)
       val oppija         = Option(oppijanumero).filter(_.nonEmpty)
-
-      requireOppijanumeroOikeus(oppija)
 
       validate {
         validationErrors(
@@ -310,7 +293,7 @@ class ExternalKKHakijatController(
     val oppija         = Option(oppijanumero).filter(_.nonEmpty)
     val parsedRajaus   = rajaus.flatMap(Valintarajaus.parse)
 
-    if (!isAuthorized || (oppija.isDefined && !hasOppijanumeroOikeus)) {
+    if (!isAuthorized) {
       response.setStatus(HttpStatus.FORBIDDEN.value())
       return
     }

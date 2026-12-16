@@ -47,36 +47,13 @@ class ExternalKKHakijatService(repository: ExternalKKHakijatRepository, commonSe
       val huomioiRyhmaoikeudet = !scope.saaKaikkiTiedot && organisaatioOid.isEmpty
       val kayttooikeusryhmat   = if (huomioiRyhmaoikeudet) scope.allowedHakukohderyhmaOids else Set.empty[String]
 
-      // Sama hakukohderyhmä voi esiintyä sekä rajaimena että käyttöoikeutena, joten laajennus
-      // haetaan kannasta kertaalleen per ryhmä. Laajennus tapahtuu haun sisällä, joten se on
-      // mahdollista vain kun hakuOid tiedetään: oppijanumerohaussa hakua ei tarvitse antaa, ja
-      // validointi estää hakukohderyhmaOidin ilman hakuOidia.
-      val ryhmanHakukohteet: Map[String, Set[String]] =
-        hakuOid.fold(Map.empty[String, Set[String]]) { haku =>
-          (hakukohderyhmaOid.toSet ++ kayttooikeusryhmat)
-            .map(ryhma => ryhma -> commonService.getHakukohderyhmanHakukohdeOids(ryhma, haku).toSet)
-            .toMap
-        }
-
-      val kayttooikeusHakukohdeOids = kayttooikeusryhmat.flatMap(ryhmanHakukohteet)
-      if (kayttooikeusryhmat.nonEmpty) {
-        LOG.debug(
-          s"Käyttäjän ${kayttooikeusryhmat.size} hakukohderyhmäoikeutta laajeni " +
-            s"${kayttooikeusHakukohdeOids.size} hakukohteeksi haussa $hakuOid"
-        )
-      }
-
-      // copy eikä limited: limited rakentaisi uuden scopen ja pudottaisi ryhmäoikeudet pois.
-      val expandedScope =
-        if (scope.saaKaikkiTiedot) scope
-        else
-          scope.copy(
-            allowedOrgOids = commonService.getOrganisaatioidenJaLastenOidit(scope.allowedOrgOids.toList).toSet,
-            allowedHakukohdeOidsFromHakukohderyhmat = kayttooikeusHakukohdeOids
-          )
-
-      val rajaaHakukohteilla = hakukohdeOid.isDefined || hakukohderyhmaOid.isDefined
-      val hakukohdeRajaus    = resolveHakukohdeRajaus(hakukohdeOid, hakukohderyhmaOid, ryhmanHakukohteet)
+      // Ryhmät laajennetaan hakukohteiksi haun sisällä. Kun haku on annettu, rajaava ryhmä ja
+      // käyttäjän oikeusryhmät laajennetaan samalla kyselyllä jo tässä, koska rajaava ryhmä tarvitaan
+      // hakijakyselyyn. Validointi estää hakukohderyhmaOid-rajaimen ilman hakuOidia.
+      val ryhmatPyydetyssaHaussa    = ryhmienHakukohteet(hakukohderyhmaOid.toSet ++ kayttooikeusryhmat, hakuOid.toSet)
+      val rajaaHakukohteilla        = hakukohdeOid.isDefined || hakukohderyhmaOid.isDefined
+      val rajaavanRyhmanHakukohteet = hakukohderyhmaOid.map(ryhmatPyydetyssaHaussa.getOrElse(_, Set.empty))
+      val hakukohdeRajaus           = resolveHakukohdeRajaus(hakukohdeOid, rajaavanRyhmanHakukohteet)
 
       // Käyttäjän oikeuksia ei yhdistetä hakukohdeRajaukseen eikä viedä kyselyyn: kyselyn
       // hakukohde- ja organisaatiolistat JA:taan keskenään (ks. hakuFilterSqlFragment) ja
@@ -89,7 +66,7 @@ class ExternalKKHakijatService(repository: ExternalKKHakijatRepository, commonSe
       // saaKaikkiTiedot ja isPaakayttaja: täyden oikeuden käyttäjällä ei välttämättä ole organisaatio-
       // eikä ryhmäoikeuksia, joten hän näyttäisi muuten oikeudettomalta ja saisi tyhjän tuloksen.
       val eiOikeuksiaPyynnonRajaimiin =
-        !scope.saaKaikkiTiedot && expandedScope.allowedOrgOids.isEmpty && expandedScope.allowedHakukohdeOidsFromHakukohderyhmat.isEmpty
+        !scope.saaKaikkiTiedot && scope.allowedOrgOids.isEmpty && kayttooikeusryhmat.isEmpty
       val kkHakijaRows =
         if (eiOikeuksiaPyynnonRajaimiin) {
           LOG.info("Käyttäjän oikeudet eivät kata pyynnön rajaimia, palautetaan tyhjä tulos")
@@ -115,6 +92,15 @@ class ExternalKKHakijatService(repository: ExternalKKHakijatRepository, commonSe
             .groupMap(_._1)(_._2)
         // Yksi hetki koko vastaukselle vastaanoton määräajan ja varasijasääntöjen vertailuun.
         val nyt = ZonedDateTime.now(HELSINKI_TIMEZONE)
+        // Oppijanumerohaussa ilman hakuOidia oikeusryhmät laajennetaan henkilön hakemusten hauissa.
+        val kayttooikeusryhmienHakukohteet =
+          if (hakuOid.isDefined) ryhmatPyydetyssaHaussa
+          else ryhmienHakukohteet(kayttooikeusryhmat, kkHakijaRows.map(_.hakuOid).toSet)
+        val kayttooikeudet =
+          laajennaKayttooikeudet(
+            scope,
+            kayttooikeusryhmat.flatMap(kayttooikeusryhmienHakukohteet.getOrElse(_, Set.empty))
+          )
 
         kkHakijaRows.flatMap { row =>
           val hakemuksenRivit = hakemuksetByOid.getOrElse(row.hakemusOid, Seq.empty)
@@ -122,7 +108,7 @@ class ExternalKKHakijatService(repository: ExternalKKHakijatRepository, commonSe
           val tilat = hakemuksenTilat(hakemuksenRivit, ypsVastaanottoKaudet.getOrElse(row.hakemusOid, Set.empty), nyt)
           val matchingRows = hakemuksenRivit
             .filter(r =>
-              matchesFilters(r, tilat(r.hakukohdeOid), hakukohdeRajaus, organisaatioOids, valintarajaus, expandedScope)
+              matchesFilters(r, tilat(r.hakukohdeOid), hakukohdeRajaus, organisaatioOids, valintarajaus, kayttooikeudet)
             )
           if (matchingRows.isEmpty) None
           else {
@@ -151,26 +137,47 @@ class ExternalKKHakijatService(repository: ExternalKKHakijatRepository, commonSe
       }
   }
 
+  // Ilman ryhmiä tai hakuja ei kysellä lainkaan: täyden oikeuden käyttäjältä ja organisaatioOid-
+  // rajatusta pyynnöstä ryhmäoikeudet on jo pudotettu pois.
+  private def ryhmienHakukohteet(ryhmat: Set[String], haut: Set[String]): Map[String, Set[String]] =
+    if (ryhmat.isEmpty || haut.isEmpty) Map.empty
+    else commonService.getHakukohderyhmienHakukohdeOids(ryhmat, haut)
+
+  /**
+   * Käyttäjän oikeudet rivitason tarkistukseen (matchesFilters): organisaatio-oikeudet
+   * lapsiorganisaatioineen ja ryhmäoikeuksien hakukohteet.
+   */
+  private def laajennaKayttooikeudet(
+    scope: KayttooikeusScopeKK,
+    ryhmaoikeuksienHakukohteet: Set[String]
+  ): KayttooikeusScopeKK =
+    if (scope.saaKaikkiTiedot) scope
+    else {
+      if (scope.allowedHakukohderyhmaOids.nonEmpty) {
+        LOG.debug(s"Käyttäjän hakukohderyhmäoikeudet laajenivat ${ryhmaoikeuksienHakukohteet.size} hakukohteeksi")
+      }
+      // copy eikä limited: limited rakentaisi uuden scopen ja pudottaisi ryhmäoikeudet pois.
+      scope.copy(
+        allowedOrgOids = commonService.getOrganisaatioidenJaLastenOidit(scope.allowedOrgOids.toList).toSet,
+        allowedHakukohdeOidsFromHakukohderyhmat = ryhmaoikeuksienHakukohteet
+      )
+    }
+
   /**
    * Leikkaa hakukohde- ja hakukohderyhmäparametrit yhdeksi joukoksi hakukohde-oideja:
    * hakukohde JA hakukohderyhmä yhdessä tarkoittavat "tämä hakukohde, jos se kuuluu ryhmään".
-   * Hakukohderyhmä laajennetaan sen hakukohde-oideiksi (`ryhmanHakukohteet`, ks. kutsuja).
+   * Hakukohderyhmä on annettu valmiiksi laajennettuna sen hakukohde-oideiksi (ks. kutsuja).
    *
    * Tyhjä joukko tarkoittaa joko ettei rajaimia annettu tai ettei leikkaus osu mihinkään --
    * kutsuja erottaa nämä parametreista (ks. rajaaHakukohteilla).
    */
   private def resolveHakukohdeRajaus(
     hakukohdeOid: Option[String],
-    hakukohderyhmaOid: Option[String],
-    ryhmanHakukohteet: Map[String, Set[String]]
-  ): Set[String] = {
-    val rajaavanRyhmanHakukohteet =
-      hakukohderyhmaOid.map(ryhma => ryhmanHakukohteet.getOrElse(ryhma, Set.empty))
-
+    rajaavanRyhmanHakukohteet: Option[Set[String]]
+  ): Set[String] =
     List(hakukohdeOid.map(Set(_)), rajaavanRyhmanHakukohteet).flatten
       .reduceOption(_ intersect _)
       .getOrElse(Set.empty)
-  }
 
   private def matchesFilters(
     row: KKHakemusRow,
