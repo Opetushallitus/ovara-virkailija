@@ -95,7 +95,12 @@ case class KKHakijaResponse(
   @BeanProperty asiointikieli: String,
   @(Schema @field)(requiredMode = RequiredMode.NOT_REQUIRED)
   @BeanProperty koulusivistyskieli: String,
-  @(Schema @field)(requiredMode = RequiredMode.NOT_REQUIRED)
+  @(Schema @field)(
+    requiredMode = RequiredMode.NOT_REQUIRED,
+    description = "Koulusivistyskielet (esim. FI, SV) Koskesta saaduista valmiista perusopetuksen oppimääristä. " +
+      "Täytetään vain hakijoille, jotka ovat ottaneet palautetun hakutoiveen paikan vastaan sitovasti; muille " +
+      "tyhjä lista."
+  )
   @BeanProperty koulusivistyskielet: java.util.List[String],
   @(Schema @field)(requiredMode = RequiredMode.NOT_REQUIRED)
   @BeanProperty koulutusmarkkinointilupa: JBoolean,

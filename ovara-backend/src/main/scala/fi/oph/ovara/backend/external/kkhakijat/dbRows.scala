@@ -476,7 +476,11 @@ case class KKHakijaRow(
   kausi: Option[String],
   master: Option[MasterHenkiloRow] = None
 ) {
-  def asHakija(hakemukset: Seq[KKHakutoive], ylioppilas: Option[YlioppilasRow]): KKHakija = {
+  def asHakija(
+    hakemukset: Seq[KKHakutoive],
+    ylioppilas: Option[YlioppilasRow],
+    koulusivistyskielet: Seq[String] = Seq.empty
+  ): KKHakija = {
     // Suren tapaan henkilötiedot tulevat masterilta, myös silloin kun masterin tieto puuttuu.
     // Vain jos master-riviä ei ole lainkaan, käytetään hakemuksen ja linkitetyn henkilön tietoja.
     val henkilo = master.getOrElse(
@@ -504,9 +508,8 @@ case class KKHakijaRow(
       matkapuhelin = Option(puhelin).filter(_.nonEmpty),
       sahkoposti = Option(sahkoposti).filter(_.nonEmpty),
       koulutusmarkkinointilupa = koulutusmarkkinointilupa,
-      // TODO: koulusivistyskielet tulevat myöhemmin saataville. Siihen asti null eikä Suren tapaan tyhjä lista,
-      // koska tyhjä lista antaisi ymmärtää ettei kieliä ole, vaikka tieto vain puuttuu.
-      koulusivistyskielet = None,
+      // Suren tapaan lista aina: kielet vain sitovasti vastaanottaneille (ks. selectKoulusivistyskielet), muille tyhjä.
+      koulusivistyskielet = Some(koulusivistyskielet.toList),
       onYlioppilas = ylioppilas.flatMap(_.onYlioppilas).getOrElse(false),
       yoSuoritusVuosi = ylioppilas.flatMap(_.valmistumisVuosi).map(_.toString),
       ensikertalainen = ensikertalainen,
@@ -519,6 +522,11 @@ case class YlioppilasRow(
   hakemusOid: String,
   onYlioppilas: Option[Boolean],
   valmistumisVuosi: Option[Int]
+)
+
+case class KoulusivistyskieletRow(
+  hakemusOid: String,
+  koulusivistyskielet: List[String]
 )
 
 case class KKHakemusRow(

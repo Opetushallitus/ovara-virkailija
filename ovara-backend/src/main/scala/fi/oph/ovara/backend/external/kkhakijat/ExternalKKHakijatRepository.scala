@@ -384,6 +384,42 @@ class ExternalKKHakijatRepository(db: ReadOnlyDatabase) extends KKHakijatExtract
   }
 
   /**
+   * Koulusivistyskielet Suren tapaan: Koskesta saatujen perusopetuksen oppimäärien koulusivistyskielet
+   * (esim. FI, SV) opiskeluoikeuksista, joiden viimeisin tila on valmis (valmistunut tai hyväksytysti
+   * suoritettu). Virkailijan Supaan syöttämät oppimäärät ohitetaan: niissä koulusivistyskieli on
+   * suorituskielen kopio. Sure käyttää myös lukion oppimäärää, mutta gen_supa_suoritus_koski sisältää
+   * vain perusopetuksen. Suoritukset voivat olla minkä tahansa aliaksen henkilo_oidilla, ks. selectYlioppilaat.
+   * Kutsuja rajaa hakemukset sitovasti vastaanottaneisiin.
+   */
+  def selectKoulusivistyskielet(hakemusOids: Set[String]): Seq[KoulusivistyskieletRow] = {
+    if (hakemusOids.isEmpty) {
+      Seq.empty
+    } else {
+      val query = sql"""
+      SELECT hakemus.hakemus_oid,
+        jsonb_agg(DISTINCT kieli.koodi ->> 'arvo' ORDER BY kieli.koodi ->> 'arvo') AS koulusivistyskielet
+      FROM gen.gen_hakemus hakemus
+      INNER JOIN gen.gen_henkilo hlo_hak   ON hlo_hak.henkilo_oid    = hakemus.henkilo_oid
+      INNER JOIN gen.gen_henkilo hlo_alias ON hlo_alias.oppijanumero = hlo_hak.oppijanumero
+      INNER JOIN gen.gen_supa_suoritus_koski suoritus ON suoritus.henkilo_oid = hlo_alias.henkilo_oid
+      CROSS JOIN LATERAL jsonb_array_elements(
+        CASE WHEN jsonb_typeof(suoritus.suoritus_koulusivistys_kieli) = 'array'
+          THEN suoritus.suoritus_koulusivistys_kieli ELSE '[]'::jsonb END
+      ) AS kieli(koodi)
+      WHERE hakemus.hakemus_oid IN (#${RepositoryUtils.makeListOfValuesQueryStr(hakemusOids)})
+      AND suoritus.suoritus_entiteetin_tyyppi = 'PerusopetuksenOppimaara'
+      AND suoritus.opiskeluoikeus_tila = 'VALMIS'
+      AND suoritus.opiskeluoikeus_metadata ->> 'lahdejarjestelma' = 'KOSKI'
+      AND coalesce(kieli.koodi ->> 'arvo', '') <> ''
+      GROUP BY hakemus.hakemus_oid
+      """.as[KoulusivistyskieletRow]
+
+      LOG.debug(s"selectKoulusivistyskieletQuery: ${query.statements.head}")
+      db.run(query, "selectKoulusivistyskielet")
+    }
+  }
+
+  /**
    * Parametriksi kelpaa mikä tahansa henkilön oideista: joko oppijanumero (master) tai minkä
    * tahansa siihen linkitetyn aliaksen henkilo_oid. Annettu oid ratkaistaan siksi ensin
    * masteriksi, ja vasta sillä rajataan -- näin kaikki aliakset ja niille kirjatut hakemukset

@@ -116,7 +116,7 @@ class ExternalKKHakijatService(repository: ExternalKKHakijatRepository, commonSe
         // Yksi hetki koko vastaukselle vastaanoton määräajan ja varasijasääntöjen vertailuun.
         val nyt = ZonedDateTime.now(HELSINKI_TIMEZONE)
 
-        kkHakijaRows.flatMap { row =>
+        val hakijatJaHakutoiveet = kkHakijaRows.flatMap { row =>
           val hakemuksenRivit = hakemuksetByOid.getOrElse(row.hakemusOid, Seq.empty)
           // Hakutoiveiden väliset säännöt lasketaan kaikista hakemuksen hakutoiveista ennen rajausta.
           val tilat = hakemuksenTilat(hakemuksenRivit, ypsVastaanottoKaudet.getOrElse(row.hakemusOid, Set.empty), nyt)
@@ -140,8 +140,29 @@ class ExternalKKHakijatService(repository: ExternalKKHakijatRepository, commonSe
                 tila = tilat(mRow.hakukohdeOid)
               )
             )
-            Some(row.asHakija(hakemukset, ylioppilaatByHakemus.get(row.hakemusOid)))
+            Some(row -> hakemukset)
           }
+        }
+
+        // Suren tapaan koulusivistyskielet vain hakijoille, jotka ovat ottaneet jonkin palautetun
+        // hakutoiveen paikan vastaan sitovasti; muille tyhjä lista.
+        val sitovastiVastaanottaneet = hakijatJaHakutoiveet.collect {
+          case (row, hakemukset)
+              if hakemukset.exists(_.vastaanottotieto.contains(Vastaanottotila.VASTAANOTTANUT_SITOVASTI)) =>
+            row.hakemusOid
+        }.toSet
+        val koulusivistyskieletByHakemus =
+          repository
+            .selectKoulusivistyskielet(sitovastiVastaanottaneet)
+            .map(k => k.hakemusOid -> k.koulusivistyskielet)
+            .toMap
+
+        hakijatJaHakutoiveet.map { case (row, hakemukset) =>
+          row.asHakija(
+            hakemukset,
+            ylioppilaatByHakemus.get(row.hakemusOid),
+            koulusivistyskieletByHakemus.getOrElse(row.hakemusOid, Nil)
+          )
         }
       }
     }.toEither.left

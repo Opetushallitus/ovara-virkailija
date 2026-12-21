@@ -3539,12 +3539,135 @@ class ExternalKKHakijatControllerTest
   }
 
   @Test
-  def koulusivistyskieletOmittedUntilAvailable(): Unit = {
-    seedMinimalHakija()
+  def koulusivistyskieletForSitovastiVastaanottanut(): Unit = {
+    seedMinimalHakija() // vastaanotto VASTAANOTTANUT_SITOVASTI
+    insertSupaSuoritusKoski(kielet = Some(Seq("FI")))
 
     get()
       .andExpect(status.isOk)
-      .andExpect(jsonPath("$.hakijat[0].koulusivistyskielet").doesNotExist())
+      .andExpect(jsonPath("$.hakijat[0].koulusivistyskielet", contains("FI")))
+  }
+
+  @Test
+  def koulusivistyskieletDistinctAndSortedAcrossOppimaarat(): Unit = {
+    seedMinimalHakija()
+    insertSupaSuoritusKoski(kielet = Some(Seq("SV", "FI")))
+    insertSupaSuoritusKoski(kielet = Some(Seq("FI")))
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].koulusivistyskielet", contains("FI", "SV")))
+  }
+
+  /** Hakemuksen hakijan koulusivistyskielet; aliasten hakijat raportoivat saman oppijanumeron. */
+  private def hakemuksenKoulusivistyskielet(hakemusOid: String) =
+    jsonPath("$.hakijat[?(@.hakemukset[0].hakemusnumero == '" + hakemusOid + "')].koulusivistyskielet[*]")
+
+  @Test
+  def koulusivistyskieletFromAliasHenkiloOidAndNotFromOtherHenkilo(): Unit = {
+    // Kaksi henkilöä, kummallakin master- ja alias-hakemus. Suoritukset aliaksilla.
+    seedHakijaAliaksella()
+    insertSupaSuoritusKoski(henkiloOid = ALIAS_HENKILO_OID, kielet = Some(Seq("SV")))
+    insertSupaSuoritusKoski(henkiloOid = TOINEN_ALIAS_HENKILO_OID, kielet = Some(Seq("FI")))
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat", hasSize[Any](4)))
+      // Masterin hakemus löytää aliaksen suorituksen, eikä kummankaan henkilön kieli sekoitu toiseen.
+      .andExpect(hakemuksenKoulusivistyskielet(HAKEMUS_OID).value(contains("SV")))
+      .andExpect(hakemuksenKoulusivistyskielet(HAKEMUS_OID_2).value(contains("SV")))
+      .andExpect(hakemuksenKoulusivistyskielet(HAKEMUS_OID_3).value(contains("FI")))
+      .andExpect(hakemuksenKoulusivistyskielet(HAKEMUS_OID_4).value(contains("FI")))
+  }
+
+  @Test
+  def koulusivistyskieletForAliasHakemusFromMasterHenkiloOid(): Unit = {
+    // Käänteinen suunta: hakemus on tehty aliaksen henkilo_oidilla, suoritus on masterilla.
+    seedHakijaAliaksella()
+    insertSupaSuoritusKoski(henkiloOid = OPPIJANUMERO, kielet = Some(Seq("SV")))
+    insertSupaSuoritusKoski(henkiloOid = TOINEN_OPPIJANUMERO, kielet = Some(Seq("FI")))
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat", hasSize[Any](4)))
+      .andExpect(hakemuksenKoulusivistyskielet(HAKEMUS_OID_2).value(contains("SV")))
+      .andExpect(hakemuksenKoulusivistyskielet(HAKEMUS_OID_4).value(contains("FI")))
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = Array("EHDOLLISESTI_VASTAANOTTANUT", "KESKEN"))
+  def koulusivistyskieletEmptyWithoutSitovaVastaanotto(vastaanottotieto: String): Unit = {
+    initSchema()
+    insertHakemus()
+    insertHakukohde()
+    insertHakutoive(vastaanottotieto = Some(vastaanottotieto))
+    insertSupaSuoritusKoski()
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].koulusivistyskielet", hasSize(0)))
+  }
+
+  @Test
+  def koulusivistyskieletCountOnlySitovaVastaanottoOnReturnedHakutoive(): Unit = {
+    initSchema()
+    insertHakemus()
+    insertHakukohde()
+    insertHakutoive(vastaanottotieto = None)
+    insertHakukohde(hakukohdeOid = HAKUKOHDE_OID_2)
+    insertHakutoive(hakukohdeOid = HAKUKOHDE_OID_2, hakutoivenumero = 2) // VASTAANOTTANUT_SITOVASTI
+    insertSupaSuoritusKoski()
+
+    // Sitova vastaanotto on hakutoiveessa, jonka hakukohderajaus jättää pois.
+    get(hakukohdeOid = Some(HAKUKOHDE_OID))
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].koulusivistyskielet", hasSize(0)))
+    get(hakukohdeOid = Some(HAKUKOHDE_OID_2))
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].koulusivistyskielet", contains("FI")))
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = Array("KESKEN", "KESKEYTYNYT"))
+  def koulusivistyskieletIgnoreUnfinishedOpiskeluoikeus(opiskeluoikeudenTila: String): Unit = {
+    seedMinimalHakija()
+    insertSupaSuoritusKoski(tila = opiskeluoikeudenTila)
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].koulusivistyskielet", hasSize(0)))
+  }
+
+  @Test
+  def koulusivistyskieletIgnoreSyotettyPerusopetus(): Unit = {
+    seedMinimalHakija()
+    // Virkailijan syöttämässä oppimäärässä koulusivistyskieli on suorituskielen kopio.
+    insertSupaSuoritusKoski(lahdejarjestelma = "SYOTETTY_PERUSOPETUS", kielet = Some(Seq("EN")))
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].koulusivistyskielet", hasSize(0)))
+  }
+
+  @Test
+  def koulusivistyskieletOnlyFromPerusopetuksenOppimaara(): Unit = {
+    seedMinimalHakija()
+    insertSupaSuoritusKoski(tyyppi = "PerusopetuksenOppimaaranOppiaineidenSuoritus", kielet = None)
+    insertSupaSuoritusKoski(tyyppi = "PerusopetukseenValmistavaOpetus", kielet = Some(Seq("SV")))
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].koulusivistyskielet", hasSize(0)))
+  }
+
+  @Test
+  def koulusivistyskieletEmptyListWhenNoneFound(): Unit = {
+    seedMinimalHakija()
+    insertSupaSuoritusKoski(kielet = Some(Seq.empty)) // oppimäärä ilman koulusivistyskieltä
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].koulusivistyskielet", hasSize(0)))
   }
 
   // ---- Kansalaisuudet / turvakielto (gen_henkilo-sourced) ----
@@ -4067,6 +4190,7 @@ class ExternalKKHakijatControllerTest
       ehdollistiHyvaksyttavissaEhtoEn = Some("Ehto EN")
     ) // → cell 14 = "MAKSETTU", cell 35 = VALINTATIETO, cell 36 = TS_HYVAKSYTTY, cell 37 = "82.5", cell 38 = HyvaksymisenEhto(...)
     insertYlioppilas(onYlioppilas = true, valmistumisVuosi = Some(2024)) // → cell 21 = "X", cell 22 = "2024"
+    insertSupaSuoritusKoski(kielet = Some(Seq("SV", "FI")))              // → cell 19 = "FI, SV"
     insertToteutus(koulutuksenAlkamisvuosi = Some(2026), koulutuksenAlkamiskausiuri = Some("kausi_s#1"))
     insertKoulutus(
       koulutuksetKoodiuri = Some("""["koulutus_331101#12"]"""),
@@ -4108,6 +4232,7 @@ class ExternalKKHakijatControllerTest
         16 -> SUKUPUOLI.toString,
         17 -> AIDINKIELI,
         18 -> "1",
+        19 -> "FI, SV",
         20 -> "X",
         21 -> "X",
         22 -> "2024",
@@ -4142,9 +4267,9 @@ class ExternalKKHakijatControllerTest
           s"cell $idx expected [$value] but was [${dataRow.getCell(idx).getStringCellValue}]"
         )
       }
-      // deferred fields: cells 12, 19, 34, 46, 49-59 stay ""
-      // (45 ja 47 tulevat käsittelymerkinnöistä, 48 koulutuksista)
-      Seq(12, 19, 34, 46, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59)
+      // deferred fields: cells 12, 34, 46, 49-59 stay ""
+      // (19 tulee Supan suorituksista, 45 ja 47 käsittelymerkinnöistä, 48 koulutuksista)
+      Seq(12, 34, 46, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59)
         .foreach { idx =>
           assert(
             dataRow.getCell(idx).getStringCellValue == "",
