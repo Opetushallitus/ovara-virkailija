@@ -25,6 +25,7 @@ object YosTestUtils {
     opiskeluoikeusAvain = OPISKELU_OIKEUS_AVAIN,
     opiskeluoikeudenNimi = Map(Fi -> "Sateentekijän tutkinto"),
     opiskeluoikeudenAlkuPvm = Some(LocalDate.now().minusYears(1)),
+    opiskeluoikeudenLoppuPvm = None,
     opiskeluoikeudenViimeisinTila = "2",
     koulutusaste = Some(YosConstants.KOULUTUSASTE_AMK),
     koulutusKoodi = Some("14"),
@@ -39,13 +40,14 @@ object YosTestUtils {
     hakemusOid = HAKEMUS_OID,
     hakukohdeOid = HAKUKOHDE_OID,
     hakukohdeNimi = Map(Fi -> "Sadetanssijan korkeakoulutus"),
-    vastaanottoAjankohta = Some(LocalDate.now()),
+    vastaanottoAjankohta = Some(LocalDate.of(2026, 12, 15)),
     hakuOid = "1.2.246.562.29.00000000000000036122",
     koulutusasteet = List(YosConstants.KOULUTUSASTE_AMK),
-    haunNimi = Map(Fi -> "Korkeakoulujen kevään toinen yhteishaku 2026"),
+    haunNimi = Map(Fi -> "Korkeakoulujen syksyn yhteishaku 2026"),
     oppilaitosOid = ORG_OID,
     oppilaitosNimi = Map(Fi -> "Ratamon korkeakoulu"),
-    koulutusKoodit = List(KoulutusKoodi(koodiArvo = "31010", koodiUri = "koulutus_31010#1"))
+    koulutusKoodit = List(KoulutusKoodi(koodiArvo = "31010", koodiUri = "koulutus_31010#1")),
+    paateltyAlkamisajankohta = Some(LocalDate.of(2027, 1, 1))
   )
 
   def HENKILO: YosHenkilo = YosHenkilo(
@@ -61,7 +63,7 @@ object YosTestUtils {
     henkiloOid = OPPIJA_OID,
     hakukohdeOid = HAKUKOHDE_OID,
     hakemusOid = HAKEMUS_OID,
-    paateltyAloitusPvm = Some(LocalDate.of(2026, 7, 15)),
+    paateltyAloitusPvm = Some(LocalDate.of(2027, 1, 1)),
     naytettyPaatettavaOikeus = s"${MYONTAJA}_$OPISKELU_OIKEUS_AVAIN"
   )
 }

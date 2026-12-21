@@ -37,22 +37,37 @@ class YosService(
   ): List[KkPaatettavaOpiskeluoikeus] = {
     val opiskeluoikeudet         = getOpiskeluoikeudet(orgOids, params)
     val sitovastiVastaanottaneet = getSitovastivastaanottaneet(opiskeluoikeudet)
-    val yossiinKuuluvat: List[(KKPaatettavaOpiskeluoikeusEntity, KKSitovastiVastaanottanut)] =
+    val yossiinKuuluvatEhdokkaat: List[(KKPaatettavaOpiskeluoikeusEntity, List[KKSitovastiVastaanottanut])] =
       opiskeluoikeudet
-        .map(o => {
-          sitovastiVastaanottaneet
-            .find(v =>
-              v.oppijanumero.equals(o.oppijanumero)
-                && YosPredicate.onkoOikeusKoulutusAsteenMukaanYosinPiirissa(o, v)
-            )
-            .map(v => (o, v))
-        })
-        .filter(_.isDefined)
-        .map(_.get)
-    val yossiinKuuluvatHenkilot = getYossinPiiriinKuuluvatHenkilot(yossiinKuuluvat, params)
+        .map(o =>
+          (
+            o,
+            sitovastiVastaanottaneet
+              .filter(v =>
+                v.oppijanumero.equals(o.oppijanumero)
+                  && YosPredicate.onkoOikeusKoulutusAsteenMukaanYosinPiirissa(o, v)
+              )
+          )
+        )
+        .filter((_, vastaanotot) => vastaanotot.nonEmpty)
+    val yossiinKuuluvatHenkilot =
+      getYossinPiiriinKuuluvatHenkilot(yossiinKuuluvatEhdokkaat.map((o, vs) => (o, vs.head)), params)
     val yosValintarekisteriTiedot: Map[String, List[YosValintarekisteriTiedot]] = getYosValintarekisteriTiedot(
       yossiinKuuluvatHenkilot
     )
+    // Jos henkilöllä on useampi sitova vastaanotto, valitaan se, jonka YOS-tiedot koskevat tätä opiskeluoikeutta,
+    // tai jos sellaista ei ole, viimeisimpänä vastaanotettu
+    val yossiinKuuluvat: List[(KKPaatettavaOpiskeluoikeusEntity, KKSitovastiVastaanottanut)] =
+      yossiinKuuluvatEhdokkaat.map((o, vastaanotot) => {
+        val yosTiedot   = yosValintarekisteriTiedot.getOrElse(o.oppijanumero, List.empty)
+        val vastaanotto = vastaanotot
+          .find(v =>
+            yosTiedot
+              .exists(t => t.hakemusOid.equals(v.hakemusOid) && t.naytettyPaatettavaOikeus.equals(o.yksiloivaTunniste))
+          )
+          .getOrElse(vastaanotot.maxBy(_.vastaanottoAjankohta.map(_.toEpochDay).getOrElse(Long.MinValue)))
+        (o, vastaanotto)
+      })
     yossiinKuuluvat
       .map((o, v) =>
         yossiinKuuluvatHenkilot
@@ -64,14 +79,28 @@ class YosService(
                 tiedot.hakemusOid.equals(v.hakemusOid) && tiedot.naytettyPaatettavaOikeus
                   .equals(o.yksiloivaTunniste)
               )
-            val uudenOpiskeluoikeudenAlkamispvm = matchingValintaRekisteriTieto.flatMap(_.paateltyAloitusPvm)
+            // Aloituspäivä päätellään aina uudelleen samoin kuin valintatulospalvelussa, jotta korjattu data
+            // (esim. hakukohteen alkamisajankohta) näkyy raportilla.
+            val uudenOpiskeluoikeudenAlkamispvm =
+              YosService.paatteleAloituspvm(
+                v.paateltyAlkamisajankohta,
+                v.paateltyHenkilokohtainenSuunnitelma,
+                v.vastaanottoAjankohta
+              )
             // ei näytetä vastaanotettua uutta opiskeluoikeutta päätettävissä.
             // opikeluoikeuden alkupäivän vertailu vastaanottoajankohtaan on ainoa keino tunnistaa tilanne toistaiseksi
             val onJuuriVastaanotettuOpiskeluoikeus = (o.opiskeluoikeudenAlkuPvm, v.vastaanottoAjankohta) match {
               case (Some(alkuPvm), Some(vastaanottoAjankohta)) => !alkuPvm.isBefore(vastaanottoAjankohta)
               case _                                           => false
             }
-            if (onJuuriVastaanotettuOpiskeluoikeus) {
+            val opiskeluoikeudenPaattymispvm = uudenOpiskeluoikeudenAlkamispvm.map(_.minusDays(1))
+            if (
+              onJuuriVastaanotettuOpiskeluoikeus || !vastaaTilaHakuehtoa(
+                o,
+                opiskeluoikeudenPaattymispvm,
+                params.opiskeluoikeudenTila
+              )
+            ) {
               None
             } else {
               Some(
@@ -85,8 +114,7 @@ class YosService(
                   opiskelijaAvain = o.opiskelijaAvain,
                   opiskeluoikeusAvain = o.opiskeluoikeusAvain,
                   opiskeluoikeudenNimi = o.opiskeluoikeudenNimi,
-                  opiskeluoikeudenPaattymispvm =
-                    uudenOpiskeluoikeudenAlkamispvm.map(aloitusPvm => aloitusPvm.minusDays(1)),
+                  opiskeluoikeudenPaattymispvm = opiskeluoikeudenPaattymispvm,
                   opiskeluoikeudenViimeisinTila = o.opiskeluoikeudenViimeisinTila,
                   naytettyHakijalle = matchingValintaRekisteriTieto
                     .exists(tieto => tieto.naytettyPaatettavaOikeus.equals(o.yksiloivaTunniste)),
@@ -108,6 +136,28 @@ class YosService(
       .filter(_.isDefined)
       .map(_.get)
   }
+
+  /**
+   * Opiskeluoikeus on päätetty YOSin takia, kun VIRTAn loppupäivä on sama kuin YOSin mukainen päättymispäivä,
+   * vaikka VIRTA-tila ei vielä olisikaan päätetty (päättymispäivä tulevaisuudessa).
+   */
+  private def onPaatettyYosinTakia(
+    o: KKPaatettavaOpiskeluoikeusEntity,
+    opiskeluoikeudenPaattymispvm: Option[LocalDate]
+  ): Boolean =
+    o.opiskeluoikeudenLoppuPvm.isDefined && o.opiskeluoikeudenLoppuPvm == opiskeluoikeudenPaattymispvm
+
+  private def vastaaTilaHakuehtoa(
+    o: KKPaatettavaOpiskeluoikeusEntity,
+    opiskeluoikeudenPaattymispvm: Option[LocalDate],
+    opiskeluoikeudenTila: Option[String]
+  ): Boolean =
+    opiskeluoikeudenTila.filterNot(_.isBlank) match {
+      case Some("paatettavissa") => !onPaatettyYosinTakia(o, opiskeluoikeudenPaattymispvm)
+      case Some("paatetty")      =>
+        o.opiskeluoikeudenViimeisinTila == "7" || onPaatettyYosinTakia(o, opiskeluoikeudenPaattymispvm)
+      case _ => true
+    }
 
   private def getOpiskeluoikeudet(
     orgOids: List[String],
@@ -180,4 +230,22 @@ class YosService(
         .groupBy(_.henkiloOid)
     }
   }
+}
+
+object YosService {
+
+  /**
+   * Vastaa valinta-tulos-servicen TimeUtils.getPaateltyAloitusajankohta -päättelyä:
+   *  - henkilökohtainen suunnitelma: aloituspäivä on vastaanottopäivä
+   *  - koulutuksen päätelty alkamispäivä mennyt vastaanotettaessa (esim. varasijalta hyväksytty): vastaanottopäivä
+   *  - muuten koulutuksen päätelty alkamispäivä
+   */
+  def paatteleAloituspvm(
+    hakukohteenAlkamispvm: Option[LocalDate],
+    henkilokohtainenSuunnitelma: Boolean,
+    vastaanottoAjankohta: Option[LocalDate]
+  ): Option[LocalDate] =
+    if (henkilokohtainenSuunnitelma) vastaanottoAjankohta
+    else
+      hakukohteenAlkamispvm.map(alkamispvm => vastaanottoAjankohta.filter(_.isAfter(alkamispvm)).getOrElse(alkamispvm))
 }
