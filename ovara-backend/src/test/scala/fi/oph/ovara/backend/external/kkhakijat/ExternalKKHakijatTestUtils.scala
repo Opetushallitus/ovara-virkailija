@@ -92,6 +92,25 @@ trait ExternalKKHakijatTestUtils {
     )
   }
 
+  /** Supan perusopetuksen suoritus; `kielet = None` on SQL NULL kuten muilla kuin oppimäärillä. */
+  def insertSupaSuoritusKoski(
+    henkiloOid: String = OPPIJANUMERO,
+    kielet: Option[Seq[String]] = Some(Seq("FI")),
+    tyyppi: String = "PerusopetuksenOppimaara",
+    tila: String = "VALMIS",
+    lahdejarjestelma: String = "KOSKI"
+  ): Unit = {
+    val metadata   = s"""{"lahdejarjestelma":"$lahdejarjestelma"}"""
+    val kieletJson =
+      kielet.map(_.map(k => s"""{"arvo":"$k","koodisto":"kieli","versio":null}""").mkString("[", ",", "]"))
+    db.run(
+      sqlu"""INSERT INTO gen.gen_supa_suoritus_koski VALUES (
+          $henkiloOid, $metadata::jsonb, $tila, $tyyppi, $kieletJson::jsonb
+        )""",
+      "Insert test kk-supa_suoritus_koski"
+    )
+  }
+
   def insertHaku(
     hakuOid: String = HAKU_OID,
     kohdejoukkoKoodiuri: String = "haunkohdejoukko_12#1",
@@ -567,6 +586,14 @@ trait ExternalKKHakijatTestUtils {
               henkilo_oid text,
               on_ylioppilas boolean,
               valmistumis_vuosi integer
+          );
+
+          CREATE TABLE gen.gen_supa_suoritus_koski(
+              henkilo_oid text,
+              opiskeluoikeus_metadata jsonb,
+              opiskeluoikeus_tila text,
+              suoritus_entiteetin_tyyppi text,
+              suoritus_koulusivistys_kieli jsonb
           );
 
           CREATE TABLE gen.gen_supa_tieto (

@@ -166,6 +166,13 @@ class KKHakijatExtractors extends Extractors with GenericOvaraJsonFormats {
     )
   }
 
+  implicit val getKoulusivistyskieletRow: GetResult[KoulusivistyskieletRow] = GetResult { r =>
+    KoulusivistyskieletRow(
+      hakemusOid = r.nextString(),
+      koulusivistyskielet = extractArray(r.nextStringOption())
+    )
+  }
+
   private def normalizeKieliCode(opt: Option[String]): Option[String] =
     opt
       .map(_.trim.stripPrefix("\"").stripSuffix("\"").toUpperCase)

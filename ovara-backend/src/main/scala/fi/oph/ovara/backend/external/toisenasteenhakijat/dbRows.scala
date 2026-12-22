@@ -1,6 +1,7 @@
 package fi.oph.ovara.backend.external.toisenasteenhakijat
 
 import fi.oph.ovara.backend.domain.Kielistetty
+import fi.oph.ovara.backend.utils.NimiUtils
 import org.json4s.jackson.JsonMethods
 import org.json4s.JString
 import org.json4s.jvalue2monadic
@@ -158,7 +159,7 @@ case class HakijaRow(
       hetu = hetu,
       sukunimi = sukunimi,
       etunimet = etunimet,
-      kutsumanimi = kutsumanimi,
+      kutsumanimi = kutsumanimi.map(NimiUtils.normalisoiNimi),
       maa = asuinmaa,
       kansalaisuudet = kansalaisuudet,
       kotikunta = kotikunta,
