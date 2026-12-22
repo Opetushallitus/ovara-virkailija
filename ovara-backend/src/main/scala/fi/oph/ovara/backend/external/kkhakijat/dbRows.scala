@@ -1,6 +1,7 @@
 package fi.oph.ovara.backend.external.kkhakijat
 
 import fi.oph.ovara.backend.utils.Constants.HELSINKI_TIMEZONE
+import fi.oph.ovara.backend.utils.NimiUtils
 import org.slf4j.{Logger, LoggerFactory}
 
 import java.time.format.DateTimeFormatter
@@ -491,7 +492,7 @@ case class KKHakijaRow(
       oppijanumero = oppijanumero,
       sukunimi = henkilo.sukunimi.getOrElse(""),
       etunimet = henkilo.etunimet.getOrElse(""),
-      kutsumanimi = kutsumanimi.getOrElse(""),
+      kutsumanimi = kutsumanimi.map(NimiUtils.normalisoiNimi).getOrElse(""),
       lahiosoite = lahiosoite,
       postinumero = postinumero,
       postitoimipaikka = postitoimipaikka,

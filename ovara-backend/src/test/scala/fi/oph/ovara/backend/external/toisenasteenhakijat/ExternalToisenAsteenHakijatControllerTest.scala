@@ -1796,6 +1796,25 @@ class ExternalToisenAsteenHakijatControllerTest
   }
 
   @Test
+  def kutsumanimiNormalizedInJsonAndExcel(): Unit = {
+    initSchema()
+    insertHakemus(kutsumanimi = Some("ANNA-LIISA"))
+    insertHakukohde()
+    insertHakutoive()
+    insertToteutusJaKoulutus()
+    insertHakemusToinenAsteYhteishaku()
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].kutsumanimi").value("Anna-Liisa"))
+
+    val result   = getExcel().andExpect(status.isOk).andReturn()
+    val workbook = new XSSFWorkbook(new ByteArrayInputStream(result.getResponse.getContentAsByteArray))
+    try assert(workbook.getSheetAt(0).getRow(1).getCell(4).getStringCellValue == "Anna-Liisa")
+    finally workbook.close()
+  }
+
+  @Test
   def excelHasHeadersInExpectedOrderAndDataRow(): Unit = {
     seedMinimalHakija()
     insertToteutusJaKoulutus()

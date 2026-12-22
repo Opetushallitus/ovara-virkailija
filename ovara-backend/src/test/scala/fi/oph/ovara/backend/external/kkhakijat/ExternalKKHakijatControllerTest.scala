@@ -3523,6 +3523,25 @@ class ExternalKKHakijatControllerTest
       .andExpect(jsonPath("$.hakijat[0].hakemukset[0].hakemusViimeinenMuokkausAikaleima").doesNotExist())
   }
 
+  // ---- Kutsumanimi ----
+
+  @Test
+  def kutsumanimiNormalizedInJsonAndExcel(): Unit = {
+    initSchema()
+    insertHakemus(kutsumanimi = Some("ANNA-LIISA"))
+    insertHakukohde()
+    insertHakutoive()
+
+    get()
+      .andExpect(status.isOk)
+      .andExpect(jsonPath("$.hakijat[0].kutsumanimi").value("Anna-Liisa"))
+
+    val result   = getExcel().andExpect(status.isOk).andReturn()
+    val workbook = new XSSFWorkbook(new ByteArrayInputStream(result.getResponse.getContentAsByteArray))
+    try assert(workbook.getSheetAt(0).getRow(1).getCell(5).getStringCellValue == "Anna-Liisa")
+    finally workbook.close()
+  }
+
   // ---- Luvat ja koulusivistyskielet ----
 
   @Test
